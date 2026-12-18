@@ -1,6 +1,5 @@
 {
   "la URL no es de YouTube.": "l'URL non è di YouTube.",
-  "no se pudo obtener la transcripción: {error}": "impossibile ottenere la trascrizione: {error}",
   "No hay una transcripción en el idioma original (solo existen traducciones o ninguna pista).": "Non esiste una trascrizione nella lingua originale (ci sono solo traduzioni o nessuna traccia).",
   "La pista de subtítulos está vacía.": "La traccia dei sottotitoli è vuota.",
   "se está actualizando yt-dlp; vuelve a intentarlo en un minuto": "yt-dlp si sta aggiornando; riprova tra un minuto",
@@ -22,5 +21,9 @@
   "ERROR: ya hay una instancia de {nombre} en marcha en {url} (pid {pid}). No arranco otra; párala antes si quieres reiniciarla.": "ERRORE: c'è già un'istanza di {nombre} in esecuzione su {url} (pid {pid}). Non ne avvio un'altra; fermala prima se vuoi riavviarla.",
   "No se pudo actualizar (sigo con lo instalado): {error}": "Aggiornamento non riuscito (continuo con quanto installato): {error}",
   "AVISO: no hay deno, node ni bun; YouTube puede fallar. Instala: pip install deno": "ATTENZIONE: non ci sono deno, node né bun; YouTube potrebbe non funzionare. Installa: pip install deno",
-  "AVISO: descargas desactivadas: {error}": "ATTENZIONE: download disattivati: {error}"
+  "AVISO: descargas desactivadas: {error}": "ATTENZIONE: download disattivati: {error}",
+  "No se pudo conectar con YouTube. ¿Hay conexión a Internet?": "Impossibile collegarsi a YouTube. C'è una connessione a Internet?",
+  "YouTube ha rechazado la petición (demasiadas consultas o bloqueo temporal). Espera unos minutos y vuelve a intentarlo.": "YouTube ha rifiutato la richiesta (troppe richieste o blocco temporaneo). Attendi qualche minuto e riprova.",
+  "El vídeo no está disponible (privado, borrado, con restricción de edad o de otra región).": "Il video non è disponibile (privato, eliminato, con limite di età o di un'altra regione).",
+  "No se pudo obtener la transcripción de este vídeo. El detalle técnico está en el registro del servidor.": "Impossibile ottenere la trascrizione di questo video. I dettagli tecnici sono nel registro del server."
 }

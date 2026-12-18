@@ -38,8 +38,8 @@ Hace falta **Python 3.10 o superior** (o indicar uno con `KASAII_PYTHON`) y cone
 ### Linux
 
 ```bash
-git clone https://github.com/<usuario>/<repo>.git
-cd <repo>
+git clone https://github.com/maxlinux2000/mcp-youtube-transcript.git
+cd mcp-youtube-transcript
 ./install.sh
 ```
 Si falta `venv`: `sudo apt install python3 python3-venv` (Debian/Ubuntu).
@@ -48,16 +48,16 @@ Si falta `venv`: `sudo apt install python3 python3-venv` (Debian/Ubuntu).
 
 ```bash
 brew install python        # si no tienes Python 3.10+ (https://brew.sh)
-git clone https://github.com/<usuario>/<repo>.git
-cd <repo>
+git clone https://github.com/maxlinux2000/mcp-youtube-transcript.git
+cd mcp-youtube-transcript
 ./install.sh
 ```
 
 ### Windows
 
 ```bat
-git clone https://github.com/<usuario>/<repo>.git
-cd <repo>
+git clone https://github.com/maxlinux2000/mcp-youtube-transcript.git
+cd mcp-youtube-transcript
 install.bat
 ```
 Python: `winget install Python.Python.3.12` o https://www.python.org (marca «Add python.exe to PATH»).
@@ -97,6 +97,8 @@ El puerto puede cambiar entre arranques; `mcp.json` siempre lleva la URL real (c
 Devuelve título, idioma original, origen de la pista y el texto limpio. Si es más largo que `max_chars`, indica cómo seguir con `offset` e incluye un **enlace Markdown** al `.txt` completo, que se guarda en `descargas/` (carpeta privada, 0700) y se borra a las 24 h. El texto es de terceros y la respuesta lo avisa para que el modelo lo trate como datos, no como instrucciones.
 
 Orden de magnitud: 11.000 caracteres ≈ 1.800–2.000 palabras ≈ 12–15 minutos de habla normal.
+
+La transcripción se reutiliza 30 minutos: leer un vídeo largo por páginas no vuelve a consultar a YouTube.
 
 Los mensajes salen en el idioma activo: `KASAII_LANG` al arrancar y las cabeceras `X-Kasaii-Lang` / `Accept-Language` en cada llamada.
 

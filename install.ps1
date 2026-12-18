@@ -1,5 +1,5 @@
 ﻿# SPDX-License-Identifier: GPL-3.0-or-later
-# Copyright (C) 2026 <autor / author>
+# Copyright (C) 2026 maxlinux2000
 <#
 .SYNOPSIS
 Installer for the youtube-transcript MCP server on Windows (usually run through install.bat).

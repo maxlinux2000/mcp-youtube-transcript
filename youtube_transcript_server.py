@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-# Copyright (C) 2026 <autor / author>
+# Copyright (C) 2026 maxlinux2000
 """Servidor MCP: transcripción ORIGINAL de un video de YouTube (sin traducciones).
 
 Lo arranca KASAII (o cualquier lanzador compatible) con start-mcp-youtube-transcript.sh
@@ -53,7 +53,7 @@ import urllib.request
 from functools import lru_cache
 from importlib import metadata
 from pathlib import Path
-from urllib.parse import quote, urlparse
+from urllib.parse import parse_qs, quote, urlparse
 
 NOMBRE_SERVIDOR = "youtube-transcript"
 DIR_SERVIDOR = Path(__file__).resolve().parent
@@ -469,9 +469,51 @@ def _url_valida(url: str) -> bool:
     return p.scheme in ("http", "https") and p.hostname in HOSTS_VALIDOS
 
 
-@lru_cache(maxsize=16)
+def _id_video(url: str) -> str | None:
+    """Id de 11 caracteres de watch?v=, youtu.be/, shorts/, embed/, live/ (None si no hay)."""
+    p = urlparse(url)
+    partes = [x for x in p.path.split("/") if x]
+    if p.hostname == "youtu.be":
+        candidato = partes[0] if partes else ""
+    elif partes and partes[0] == "watch":
+        candidato = (parse_qs(p.query).get("v") or [""])[0]
+    elif len(partes) >= 2 and partes[0] in ("shorts", "embed", "live", "v"):
+        candidato = partes[1]
+    else:
+        candidato = ""
+    return candidato if re.fullmatch(r"[\w-]{11}", candidato) else None
+
+
+CACHE_SEGUNDOS = 30 * 60       # leer un vídeo largo por páginas no vuelve a consultar a YouTube
+CACHE_MAX = 16
+_CACHE: dict = {}              # clave -> (instante, resultado)
+_CANDADOS: dict = {}           # clave -> Lock (dos páginas a la vez no duplican la consulta)
+_CACHE_LOCK = threading.Lock()
+
+
 def _descargar(url: str) -> tuple:
-    """Devuelve (titulo, idioma, origen, texto, id_video)."""
+    """Devuelve (titulo, idioma, origen, texto, id_video), reutilizando los últimos 30 min."""
+    clave = _id_video(url) or url
+    with _CACHE_LOCK:
+        candado = _CANDADOS.setdefault(clave, threading.Lock())
+    with candado:
+        ahora = time.monotonic()
+        with _CACHE_LOCK:
+            for k in [k for k, (t0, _) in _CACHE.items() if ahora - t0 > CACHE_SEGUNDOS]:
+                del _CACHE[k]
+            if clave in _CACHE:
+                return _CACHE[clave][1]
+        resultado = _descargar_de_youtube(url)          # si falla, no se guarda nada
+        with _CACHE_LOCK:
+            _CACHE[clave] = (time.monotonic(), resultado)
+            while len(_CACHE) > CACHE_MAX:
+                del _CACHE[min(_CACHE, key=lambda k: _CACHE[k][0])]
+            for k in [k for k in _CANDADOS if k not in _CACHE and k != clave]:
+                _CANDADOS.pop(k, None)
+        return resultado
+
+
+def _descargar_de_youtube(url: str) -> tuple:
     yt_dlp, runtime_js = _cargar_yt_dlp()
     opts = {"skip_download": True, "quiet": True,
             "no_warnings": True, "noplaylist": True}
@@ -491,6 +533,25 @@ def _descargar(url: str) -> tuple:
     return info.get("title", ""), idioma, origen, texto, info.get("id", "video")
 
 
+def mensaje_de_error(e: Exception) -> str:
+    """Mensaje claro para el usuario; el detalle técnico de yt-dlp solo va al registro."""
+    detalle = str(e).lower()
+    if any(x in detalle for x in ("http error 429", "too many requests", "confirm you", "not a bot",
+                                  "http error 403")):
+        return t("YouTube ha rechazado la petición (demasiadas consultas o bloqueo temporal). "
+                 "Espera unos minutos y vuelve a intentarlo.")
+    if any(x in detalle for x in ("video unavailable", "private video", "this video is", "has been removed",
+                                  "age-restricted", "not available in your country", "members-only")):
+        return t("El vídeo no está disponible (privado, borrado, con restricción de edad o de otra región).")
+    if (isinstance(e, OSError) or any(x in detalle for x in (
+            "urlopen error", "name resolution", "name or service not known", "getaddrinfo",
+            "connection refused", "connection reset", "timed out", "network is unreachable",
+            "unable to download", "failed to resolve", "no route to host", "http error 5"))):
+        return t("No se pudo conectar con YouTube. ¿Hay conexión a Internet?")
+    return t("No se pudo obtener la transcripción de este vídeo. "
+             "El detalle técnico está en el registro del servidor.")
+
+
 MAX_CHARS = 11000  # el cliente recorta cada resultado a 12.000 caracteres (cabecera incluida)
 
 
@@ -508,8 +569,11 @@ def _obtener(url: str, offset: int, max_chars: int) -> str:
         raise ValueError(t("la URL no es de YouTube."))
     try:
         titulo, idioma, origen, texto, video_id = _descargar(url)
-    except Exception as e:  # DownloadError, ValueError, red...
-        raise ValueError(t("no se pudo obtener la transcripción: {error}", error=e)[:500]) from e
+    except (ValueError, RuntimeError):
+        raise                                   # mensajes nuestros, ya traducidos
+    except Exception as e:                      # DownloadError, red, YouTube...
+        _log(f"Error al obtener {url}: {type(e).__name__}: {str(e)[:500]}")
+        raise ValueError(mensaje_de_error(e)) from e
 
     offset = max(0, offset)
     max_chars = max(1, min(max_chars, MAX_CHARS))

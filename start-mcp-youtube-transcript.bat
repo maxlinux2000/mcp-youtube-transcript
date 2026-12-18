@@ -1,6 +1,6 @@
 @echo off
 rem SPDX-License-Identifier: GPL-3.0-or-later
-rem Copyright (C) 2026 autor / author
+rem Copyright (C) 2026 maxlinux2000
 rem start-mcp-youtube-transcript.bat: runs the server in the foreground.
 rem KASAII starts it (and stops it with taskkill /T /F); it can also be run by hand.
 cd /d "%~dp0"

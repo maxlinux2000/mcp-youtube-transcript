@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-3.0-or-later
-# Copyright (C) 2026 <autor / author>
+# Copyright (C) 2026 maxlinux2000
 """Comprueba las traducciones (falla si falta o sobra alguna clave).
 
  1. i18n/en.json, fr.json, it.json: mismas claves, mismos {marcadores}, y las claves son

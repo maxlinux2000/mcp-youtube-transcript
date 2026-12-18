@@ -1,6 +1,6 @@
 #!/bin/sh
 # SPDX-License-Identifier: GPL-3.0-or-later
-# Copyright (C) 2026 <autor / author>
+# Copyright (C) 2026 maxlinux2000
 # start-mcp-youtube-transcript.sh: runs the server in the foreground.
 # KASAII starts it (and stops it with SIGTERM); it can also be run by hand.
 cd "$(dirname "$0")" || exit 1

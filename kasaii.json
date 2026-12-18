@@ -61,5 +61,5 @@
     "windows": ["powershell", "-ExecutionPolicy", "Bypass", "-File", "install.ps1", "-Target", "{target}", "-NoService"]
   },
   "license": "GPL-3.0-or-later",
-  "homepage": "https://github.com/<usuario>/<repo>"
+  "homepage": "https://github.com/maxlinux2000/mcp-youtube-transcript"
 }

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-3.0-or-later
-# Copyright (C) 2026 <autor / author>
+# Copyright (C) 2026 maxlinux2000
 """Prueba de humo multiplataforma: arranca el servidor instalado como lo hace KASAII
 (/bin/sh start-*.sh o cmd /c start-*.bat), comprueba mcp.json + puerto, /ping, tools/list,
 la segunda instancia y la parada limpia. Solo usa la biblioteca estándar.

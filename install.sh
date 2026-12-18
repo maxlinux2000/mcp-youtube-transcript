@@ -1,6 +1,6 @@
 #!/bin/sh
 # SPDX-License-Identifier: GPL-3.0-or-later
-# Copyright (C) 2026 <autor / author>
+# Copyright (C) 2026 maxlinux2000
 #
 # Installer for Linux and macOS: picks the right one and passes the options on
 # (--home FOLDER, --service, --no-service, --uninstall, -y). On Windows use install.bat / install.ps1.

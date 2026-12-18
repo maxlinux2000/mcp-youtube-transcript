@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: GPL-3.0-or-later
-# Copyright (C) 2026 <autor / author>
+# Copyright (C) 2026 maxlinux2000
 #
 # Installer for the youtube-transcript MCP server on Linux (usually run through install.sh).
 # Leaves the server ready in  $IA_DIR/MCP/youtube-transcript  (default ~/IA/MCP/...)

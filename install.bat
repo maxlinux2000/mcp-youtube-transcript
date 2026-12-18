@@ -1,6 +1,6 @@
 @echo off
 rem SPDX-License-Identifier: GPL-3.0-or-later
-rem Copyright (C) 2026 autor / author
+rem Copyright (C) 2026 maxlinux2000
 rem Launches install.ps1 without fighting PowerShell's execution policy.
 rem Accepts --service, --no-service, --uninstall, --home FOLDER, -y and --help.
 setlocal
