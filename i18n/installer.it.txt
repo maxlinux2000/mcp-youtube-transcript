@@ -1,0 +1,54 @@
+# Mensajes del instalador / installer messages (it). KEY=text, %s = value
+p_error=Errore
+p_warn=Avviso
+bad_option=opzione sconosciuta: %s (usa --help)
+wrong_os_linux=questo installer è per Linux (usa install.sh, che sceglie quello giusto).
+wrong_os_mac=questo installer è per macOS (usa install.sh, che sceglie quello giusto).
+bad_path=percorso di installazione inatteso: %s
+uninst_keep1=Disinstallato: servizio, ambiente virtuale e file generati rimossi.
+uninst_keep2=Il codice resta in %s (è una copia del repository); eliminalo a mano se non lo vuoi.
+uninst_all=Disinstallato: servizio e cartella %s rimossi.
+no_python_linux=serve Python 3.10 o superiore (Debian/Ubuntu: sudo apt install python3 python3-venv).
+no_python_mac=serve Python 3.10 o superiore. Installalo con 'brew install python' (https://brew.sh) o da https://www.python.org e riesegui.
+no_python_win=serve Python 3.10 o superiore. Installalo da https://www.python.org (spunta "Add python.exe to PATH") o con: winget install Python.Python.3.12
+missing_file=non trovo %s (l'installer deve stare accanto agli altri file).
+old_svc_systemd=Rimozione del servizio systemd di una versione precedente (%s)
+running_warn=il server è in esecuzione. Fermalo prima di reinstallare (kasaii mcp stop %s); le modifiche valgono dal prossimo avvio.
+win_running=il server è in esecuzione. Fermalo prima di reinstallare (kasaii mcp stop %s) e riesegui.
+installing_in=Installazione in %s
+venv_bad=L'ambiente virtuale esistente non è utilizzabile; lo ricreo
+venv_create=Creazione dell'ambiente virtuale (.venv)
+venv_fail_linux=impossibile creare l'ambiente virtuale. Su Debian/Ubuntu: sudo apt install python3-venv
+venv_fail=impossibile creare l'ambiente virtuale.
+deps=Installazione delle dipendenze (mcp, yt-dlp, deno)
+pip_fail=impossibile installare le dipendenze (controlla la connessione a Internet).
+env_created=Creato %s
+mcp_created=Creato mcp.json (il server lo riscrive a ogni avvio con la porta reale)
+need_systemd=--service richiede systemd (systemctl).
+need_scheduler=--service richiede l'Utilità di pianificazione (Windows 8 / Server 2012 o successivo).
+svc_creating_linux=Creazione del servizio utente %s.service
+svc_creating_mac=Creazione del LaunchAgent %s
+svc_creating_win=Creazione dell'attività pianificata %s (all'accesso)
+launchctl_fail=launchctl non è riuscito a caricare %s
+linger_warn=impossibile attivare 'linger'. Per avviare senza sessione aperta: sudo loginctl enable-linger %s
+svc_ok=Servizio attivo su %s
+svc_timeout_linux=Il servizio non ha risposto entro 90 s. Controlla: journalctl --user -u %s -e
+svc_timeout_log=Il servizio non ha risposto entro 90 s. Controlla il registro: %s
+svc_status_linux=Stato:  systemctl --user status %s
+svc_logs_linux=Registro: journalctl --user -u %s -f
+svc_status_mac=Stato:  launchctl print %s
+svc_log=Registro: %s
+svc_remove=Per rimuoverlo: %s --uninstall
+win_console_note=Nota: l'attività apre una finestra di console all'accesso (puoi ridurla a icona).
+uninst_fail_win=impossibile eliminare tutto (%s). Chiudi KASAII o ferma il server e riprova.
+done_installed=Installato in %s
+done_open=Apri KASAII o premi ▶ in 🧠 → Server MCP.
+done_manual=(A mano, senza KASAII: %s — oppure installa con --service)
+env_c1=# Impostazioni di youtube-transcript: una riga CHIAVE=valore per impostazione.
+env_c2=# Le variabili d'ambiente hanno la precedenza su questo file.
+env_c3=# Indirizzo su cui ascolta (solo locale: il server non ha autenticazione)
+env_c4=# Prima porta da provare; se è occupata si usa la successiva libera.
+env_c5=# Se non definita, riusa quella della volta precedente.
+env_c6=# 0 = non aggiornare yt-dlp all'avvio
+env_c7=# Chiudersi da solo dopo N giorni (utile solo come servizio; 0 = mai)
+usage=Installa il server MCP youtube-transcript affinché lo avvii KASAII.\nNon lo avvia e non crea nessun servizio.\n\nUso: install.sh [opzioni]\n\n  --home CARTELLA cartella di destinazione (predefinita $IA_DIR/MCP/youtube-transcript)\n  --service       crea anche un servizio utente (systemd, launchd o attività pianificata)\n                  che lo mantiene attivo, per usarlo senza KASAII\n  --no-service    accettato, non fa nulla (è il comportamento predefinito)\n  --uninstall     rimuove il servizio ed elimina la cartella\n  -y              accettato (l'installer non fa mai domande)\n  -h, --help      mostra questo aiuto\n\nVariabili: IA_DIR, KASAII_LANG, KASAII_PYTHON, YT_MCP_PORT, YT_MCP_HOST.

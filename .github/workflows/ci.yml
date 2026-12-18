@@ -1,0 +1,28 @@
+name: CI
+on: [push, pull_request]
+jobs:
+  prueba:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Traducciones
+        if: runner.os == 'Linux'
+        run: python tools/check_i18n.py
+      - name: Instalar (Linux/macOS)
+        if: runner.os != 'Windows'
+        shell: bash
+        run: KASAII_LANG=en bash install.sh --home "$RUNNER_TEMP/IA/MCP/youtube-transcript" --no-service -y
+      - name: Instalar (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: ./install.ps1 -Target "$env:RUNNER_TEMP\IA\MCP\youtube-transcript" -NoService
+      - name: Prueba de humo
+        shell: bash
+        run: python tools/smoke_test.py "$RUNNER_TEMP/IA/MCP/youtube-transcript"

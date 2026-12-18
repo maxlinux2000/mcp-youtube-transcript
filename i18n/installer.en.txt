@@ -1,0 +1,54 @@
+# Mensajes del instalador / installer messages (en). KEY=text, %s = value
+p_error=Error
+p_warn=Warning
+bad_option=unknown option: %s (use --help)
+wrong_os_linux=this installer is for Linux (use install.sh, which picks the right one).
+wrong_os_mac=this installer is for macOS (use install.sh, which picks the right one).
+bad_path=unexpected install path: %s
+uninst_keep1=Uninstalled: service, virtual environment and generated files removed.
+uninst_keep2=The code is still in %s (it is a copy of the repository); delete it by hand if you do not want it.
+uninst_all=Uninstalled: service and folder %s removed.
+no_python_linux=Python 3.10 or newer is required (Debian/Ubuntu: sudo apt install python3 python3-venv).
+no_python_mac=Python 3.10 or newer is required. Install it with 'brew install python' (https://brew.sh) or from https://www.python.org and run this again.
+no_python_win=Python 3.10 or newer is required. Install it from https://www.python.org (tick "Add python.exe to PATH") or with: winget install Python.Python.3.12
+missing_file=cannot find %s (the installer must sit next to the other files).
+old_svc_systemd=Removing the systemd service of a previous version (%s)
+running_warn=the server is running. Stop it before reinstalling (kasaii mcp stop %s); changes apply the next time it starts.
+win_running=the server is running. Stop it before reinstalling (kasaii mcp stop %s) and run this again.
+installing_in=Installing in %s
+venv_bad=The existing virtual environment is unusable; recreating it
+venv_create=Creating the virtual environment (.venv)
+venv_fail_linux=could not create the virtual environment. On Debian/Ubuntu: sudo apt install python3-venv
+venv_fail=could not create the virtual environment.
+deps=Installing dependencies (mcp, yt-dlp, deno)
+pip_fail=could not install the dependencies (check your Internet connection).
+env_created=Created %s
+mcp_created=Created mcp.json (the server rewrites it at every start with the real port)
+need_systemd=--service needs systemd (systemctl).
+need_scheduler=--service needs the Task Scheduler (Windows 8 / Server 2012 or later).
+svc_creating_linux=Creating the user service %s.service
+svc_creating_mac=Creating the LaunchAgent %s
+svc_creating_win=Creating the scheduled task %s (at logon)
+launchctl_fail=launchctl could not load %s
+linger_warn=could not enable 'linger'. To start without an open session: sudo loginctl enable-linger %s
+svc_ok=Service running at %s
+svc_timeout_linux=The service did not respond within 90 s. Check: journalctl --user -u %s -e
+svc_timeout_log=The service did not respond within 90 s. Check the log: %s
+svc_status_linux=Status:  systemctl --user status %s
+svc_logs_linux=Log: journalctl --user -u %s -f
+svc_status_mac=Status:  launchctl print %s
+svc_log=Log: %s
+svc_remove=Remove it: %s --uninstall
+win_console_note=Note: the task opens a console window at logon (you can minimize it).
+uninst_fail_win=could not delete everything (%s). Close KASAII or stop the server and try again.
+done_installed=Installed in %s
+done_open=Open KASAII or press ▶ in 🧠 → MCP Servers.
+done_manual=(By hand, without KASAII: %s — or install with --service)
+env_c1=# youtube-transcript settings: one KEY=value line per setting.
+env_c2=# Environment variables take priority over this file.
+env_c3=# Address it listens on (local only: the server has no authentication)
+env_c4=# First port to try; if it is busy the next free one is used.
+env_c5=# If unset, the one from the previous run is reused.
+env_c6=# 0 = do not update yt-dlp at start
+env_c7=# Exit by itself after N days (only useful as a service; 0 = never)
+usage=Installs the youtube-transcript MCP server so that KASAII can start it.\nIt does not start it or create any service.\n\nUsage: install.sh [options]\n\n  --home FOLDER   destination folder (default $IA_DIR/MCP/youtube-transcript)\n  --service       also create a user service (systemd, launchd or scheduled task)\n                  that keeps it running, for use without KASAII\n  --no-service    accepted, does nothing (this is the default behaviour)\n  --uninstall     remove the service and delete the folder\n  -y              accepted (the installer never asks anything)\n  -h, --help      show this help\n\nVariables: IA_DIR, KASAII_LANG, KASAII_PYTHON, YT_MCP_PORT, YT_MCP_HOST.

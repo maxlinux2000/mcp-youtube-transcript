@@ -1,0 +1,10 @@
+.venv/
+venv/
+descargas/
+__pycache__/
+mcp.json
+mcp.json.invalido
+.*.tmp
+*.env
+*.log
+.kasaii-installed.json
