@@ -6,7 +6,7 @@
 
 Restituisce la **trascrizione nella lingua originale** di un video di YouTube (tramite [yt-dlp](https://github.com/yt-dlp/yt-dlp)), senza marcatori temporali né righe ripetute, così un modello locale può leggerla e analizzarla.
 
-- **Solo la traccia originale.** Non scarica mai sottotitoli tradotti automaticamente, perché la traduzione aggiunge errori. Un sottotitolo manuale si usa solo se è nella lingua originale del video; senza traccia originale lo strumento restituisce un errore.
+- **Solo la traccia originale.** Non scarica mai sottotitoli tradotti automaticamente, perché la traduzione aggiunge errori. Un sottotitolo manuale si usa solo se è nella lingua originale del video; senza una traccia originale affidabile ripiega sull'**inglese** (manuale se esiste; altrimenti la traduzione automatica che YouTube offre per quasi ogni video) e lo segnala nell'intestazione della risposta. Restituisce un errore solo se nemmeno questo esiste.
 - **Streamable HTTP** (funziona anche con [Page Assist](https://github.com/n4ze3m/page-assist), che non accetta né stdio né SSE).
 - **Avviato e fermato da KASAII**: nessun servizio in background per impostazione predefinita.
 - **Porta libera automatica**: riusa la precedente; se è occupata prova 10005, 10006… e scrive l'URL reale in `mcp.json`.
@@ -114,7 +114,7 @@ I messaggi escono nella lingua attiva: `KASAII_LANG` all'avvio e le intestazioni
 
 - **Come parte:** il launcher esegue il server in primo piano; questo apre la porta, scrive `mcp.json` in modo atomico e solo dopo aggiorna yt-dlp. La prima richiesta aspetta l'aggiornamento (max. 70 s). `SIGTERM` lo ferma in modo pulito.
 - **Sicurezza:** ascolta solo su localhost, senza autenticazione; non esporlo a una rete. Una richiesta con `Origin` di una pagina web esterna riceve 403 (sono ammesse le app locali e le estensioni del browser). Il percorso di download serve solo file `.txt` della sua cartella privata (nomi rigidi, niente link simbolici). `/ping` dà solo il nome e il PID.
-- **Problemi frequenti:** «serve Python 3.10 o superiore» → installa Python o usa `KASAII_PYTHON`. «c'è già un'istanza» → è già attivo (KASAII o `--service`). Nessuna traccia originale → il video non ha sottotitoli nella lingua originale; è voluto. Registro: `~/IA/logs/mcp-youtube-transcript.log`.
+- **Problemi frequenti:** «serve Python 3.10 o superiore» → installa Python o usa `KASAII_PYTHON`. «c'è già un'istanza» → è già attivo (KASAII o `--service`). Se l'intestazione dice «traduzione automatica in inglese» → non è stata trovata una traccia originale affidabile ed è stato usato l'inglese; `tools/diagnose.py <URL>` mostra cosa offre YouTube. Registro: `~/IA/logs/mcp-youtube-transcript.log`.
 - I video sono soggetti alle condizioni di YouTube e ai diritti dei loro autori. Fornito così com'è, senza garanzia.
 
 ## Licenza

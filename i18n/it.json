@@ -25,5 +25,8 @@
   "No se pudo conectar con YouTube. ¿Hay conexión a Internet?": "Impossibile collegarsi a YouTube. C'è una connessione a Internet?",
   "YouTube ha rechazado la petición (demasiadas consultas o bloqueo temporal). Espera unos minutos y vuelve a intentarlo.": "YouTube ha rifiutato la richiesta (troppe richieste o blocco temporaneo). Attendi qualche minuto e riprova.",
   "El vídeo no está disponible (privado, borrado, con restricción de edad o de otra región).": "Il video non è disponibile (privato, eliminato, con limite di età o di un'altra regione).",
-  "No se pudo obtener la transcripción de este vídeo. El detalle técnico está en el registro del servidor.": "Impossibile ottenere la trascrizione di questo video. I dettagli tecnici sono nel registro del server."
+  "No se pudo obtener la transcripción de este vídeo. El detalle técnico está en el registro del servidor.": "Impossibile ottenere la trascrizione di questo video. I dettagli tecnici sono nel registro del server.",
+  "traducción automática al inglés (no se encontró una pista original fiable)": "traduzione automatica in inglese (non è stata trovata una traccia originale affidabile)",
+  "subtítulo manual en inglés (no se encontró una pista original fiable)": "sottotitolo manuale in inglese (non è stata trovata una traccia originale affidabile)",
+  "Idioma del texto": "Lingua del testo"
 }

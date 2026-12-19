@@ -6,7 +6,7 @@
 
 Devuelve la **transcripción en el idioma original** de un vídeo de YouTube (con [yt-dlp](https://github.com/yt-dlp/yt-dlp)), sin marcas de tiempo ni líneas repetidas, para que un modelo local pueda leerla y analizarla.
 
-- **Solo la pista original.** Nunca descarga subtítulos autotraducidos, porque la traducción suma errores. Un subtítulo manual solo se usa si está en el idioma original del vídeo; si no hay pista original, la herramienta devuelve un error.
+- **Solo la pista original.** Nunca descarga subtítulos autotraducidos, porque la traducción suma errores. Un subtítulo manual solo se usa si está en el idioma original del vídeo; si no hay una pista original fiable, recurre al **inglés** (manual si existe; si no, la traducción automática que YouTube ofrece de casi cualquier vídeo) y lo indica en la cabecera de la respuesta. Solo devuelve un error si ni eso existe.
 - **Streamable HTTP** (también sirve para [Page Assist](https://github.com/n4ze3m/page-assist), que no admite stdio ni SSE).
 - **Lo arranca y lo para KASAII**: sin servicios en segundo plano por defecto.
 - **Puerto libre automático**: reutiliza el de la vez anterior; si está ocupado, prueba 10005, 10006… y escribe la URL real en `mcp.json`.
@@ -114,7 +114,7 @@ Los mensajes salen en el idioma activo: `KASAII_LANG` al arrancar y las cabecera
 
 - **Cómo arranca:** el lanzador ejecuta el servidor en primer plano; este abre el puerto, escribe `mcp.json` de forma atómica y solo después actualiza yt-dlp. La primera consulta espera a esa actualización (máx. 70 s). `SIGTERM` lo detiene limpiamente.
 - **Seguridad:** escucha solo en localhost y sin autenticación; no lo expongas a una red. Una petición con `Origin` de una web ajena recibe 403 (se admiten apps locales y extensiones del navegador). La ruta de descarga solo sirve `.txt` de su carpeta privada (nombres estrictos, sin enlaces simbólicos). `/ping` solo da el nombre y el PID.
-- **Problemas frecuentes:** «hace falta Python 3.10» → instala Python o usa `KASAII_PYTHON`. «ya hay una instancia» → ya está en marcha (KASAII o `--service`). Sin pista original → el vídeo no tiene subtítulos en su idioma original; es intencionado. Registro: `~/IA/logs/mcp-youtube-transcript.log`.
+- **Problemas frecuentes:** «hace falta Python 3.10» → instala Python o usa `KASAII_PYTHON`. «ya hay una instancia» → ya está en marcha (KASAII o `--service`). Si ves «traducción automática al inglés» en la cabecera → no se encontró una pista original fiable y se usó el inglés; `tools/diagnose.py <URL>` muestra qué ofrece YouTube. Registro: `~/IA/logs/mcp-youtube-transcript.log`.
 - Los vídeos están sujetos a las condiciones de YouTube y a los derechos de sus autores. Se ofrece tal cual, sin garantía.
 
 ## Licencia

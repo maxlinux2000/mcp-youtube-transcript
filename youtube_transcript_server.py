@@ -419,30 +419,60 @@ def _vtt(formatos):
     return next((f for f in formatos if f.get("ext") == "vtt"), None)
 
 
+def _parametros(url: str) -> dict:
+    return parse_qs(urlparse(url).query)
+
+
+def _pistas_auto_originales(auto: dict, idioma_video: str | None) -> list:
+    """Pistas automáticas que son de verdad el original: [(idioma, formato, es_orig)].
+
+    No basta con fiarse de la clave: se comprueba también la URL. Una traducción lleva
+    tlang= y una pista cuya URL declara otro idioma (lang=) que su clave no es fiable.
+    """
+    candidatas = []
+    for clave, fmts in auto.items():
+        f = _vtt(fmts)
+        if not f:
+            continue
+        params = _parametros(f["url"])
+        if "tlang" in params:                     # traducida: nunca
+            continue
+        base = clave.removesuffix("-orig")
+        lang_url = (params.get("lang") or [None])[-1]
+        if lang_url and _base(lang_url) != _base(base):
+            continue                              # la clave y la URL no coinciden
+        candidatas.append((base, f, clave.endswith("-orig")))
+    if idioma_video:                              # el idioma del vídeo manda si se conoce
+        candidatas = [c for c in candidatas if _base(c[0]) == _base(idioma_video)]
+    marcadas = [c for c in candidatas if c[2]]
+    if marcadas:
+        return marcadas
+    # Sin clave "-orig": solo es fiable si todas las candidatas son del mismo idioma
+    if len({_base(c[0]) for c in candidatas}) == 1:
+        return candidatas
+    return []
+
+
 def elegir_pista(info: dict):
     """Elige la pista en el idioma ORIGINAL del video, nunca una traducida.
 
-    Devuelve (url, idioma, origen) o None si no hay una pista fiable.
+    Devuelve (url, idioma, origen) o None si no hay una pista fiable ni inglés.
     """
     manuales = info.get("subtitles") or {}
     auto = info.get("automatic_captions") or {}
 
-    # Pista automática original: clave "xx-orig" o, si no, la que no lleva tlang=
+    # Idioma declarado del vídeo (yt-dlp lo deduce de la pista original / el audio)
+    declarado = info.get("language")
     auto_orig = None
-    for clave, fmts in auto.items():
-        f = _vtt(fmts)
-        if f and clave.endswith("-orig"):
-            auto_orig = (clave.removesuffix("-orig"), f)
-            break
-    if not auto_orig:
-        for clave, fmts in auto.items():
-            f = _vtt(fmts)
-            if f and "tlang=" not in f["url"]:
-                auto_orig = (clave, f)
-                break
+    candidatas = _pistas_auto_originales(auto, declarado)
+    if candidatas:
+        auto_orig = (candidatas[0][0], candidatas[0][1])
+    elif auto:
+        _log("AVISO: no hay una pista automática original fiable "
+             f"(idioma declarado: {declarado}; {len(auto)} pistas, ninguna segura)")
 
     # Idioma original: metadato del video o idioma de la pista automática original
-    idioma = info.get("language") or (auto_orig[0] if auto_orig else None)
+    idioma = declarado or (auto_orig[0] if auto_orig else None)
 
     # 1) Subtítulo manual, solo si está en el idioma original
     if idioma:
@@ -461,6 +491,18 @@ def elegir_pista(info: dict):
         f = _vtt(fmts)
         if f:
             return f["url"], clave, "manual_sin_verificar"
+
+    # 4) Último recurso: inglés. YouTube traduce al inglés cualquier vídeo con voz, así que
+    #    esto casi siempre existe. Se prefiere un subtítulo manual en inglés y se avisa de que
+    #    NO es el original (origen "fallback_*").
+    for clave, fmts in manuales.items():
+        f = _vtt(fmts)
+        if f and _base(clave) == "en":
+            return f["url"], clave, "fallback_manual"
+    for clave in ("en", "en-orig"):
+        f = _vtt(auto.get(clave) or [])
+        if f:
+            return f["url"], "en", "fallback_auto"
     return None
 
 
@@ -558,6 +600,10 @@ MAX_CHARS = 11000  # el cliente recorta cada resultado a 12.000 caracteres (cabe
 def _texto_origen(codigo: str) -> str:
     if codigo == "auto":
         return t("automática (original)")
+    if codigo == "fallback_auto":
+        return t("traducción automática al inglés (no se encontró una pista original fiable)")
+    if codigo == "fallback_manual":
+        return t("subtítulo manual en inglés (no se encontró una pista original fiable)")
     if codigo == "manual_sin_verificar":
         return t("manual (idioma original no verificado)")
     return t("manual")
@@ -580,7 +626,8 @@ def _obtener(url: str, offset: int, max_chars: int) -> str:
     total = len(texto)
     trozo = texto[offset:offset + max_chars]
     fin = offset + len(trozo)
-    cabecera = (f"{t('Título')}: {titulo[:150]}\n{t('Idioma original')}: {idioma}\n"
+    etiqueta = t("Idioma del texto") if origen.startswith("fallback") else t("Idioma original")
+    cabecera = (f"{t('Título')}: {titulo[:150]}\n{etiqueta}: {idioma}\n"
                 f"{t('Fuente')}: {_texto_origen(origen)}\n"
                 + t("Caracteres {desde}-{hasta} de {total}",
                     desde=numero(offset), hasta=numero(fin), total=numero(total)) + "\n")

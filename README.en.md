@@ -6,7 +6,7 @@
 
 Returns the **original-language transcript** of a YouTube video (via [yt-dlp](https://github.com/yt-dlp/yt-dlp)), without timestamps or repeated lines, so a local model can read and analyze it.
 
-- **Original track only.** It never downloads auto-translated subtitles, because translation adds errors. A manual subtitle is used only if it is in the video's original language; with no original track the tool returns an error.
+- **Original track only.** It never downloads auto-translated subtitles, because translation adds errors. A manual subtitle is used only if it is in the video's original language; with no reliable original track it falls back to **English** (manual if it exists; otherwise the automatic translation YouTube offers for almost any video) and says so in the answer header. It only returns an error if not even that exists.
 - **Streamable HTTP** (also works with [Page Assist](https://github.com/n4ze3m/page-assist), which accepts neither stdio nor SSE).
 - **Started and stopped by KASAII**: no background service by default.
 - **Automatic free port**: it reuses the previous one; if busy, it tries 10005, 10006… and writes the real URL to `mcp.json`.
@@ -114,7 +114,7 @@ Messages come out in the active language: `KASAII_LANG` at start and the `X-Kasa
 
 - **How it starts:** the launcher runs the server in the foreground; it opens the port, writes `mcp.json` atomically and only then updates yt-dlp. The first request waits for that update (max. 70 s). `SIGTERM` stops it cleanly.
 - **Security:** it listens on localhost only, with no authentication; do not expose it to a network. A request whose `Origin` is a foreign web page gets 403 (local apps and browser extensions are allowed). The download route only serves `.txt` files from its private folder (strict names, no symlinks). `/ping` only gives the name and PID.
-- **Troubleshooting:** “Python 3.10 or newer is required” → install Python or use `KASAII_PYTHON`. “an instance is already running” → it is already up (KASAII or `--service`). No original track → the video has no subtitles in its original language; this is intentional. Log: `~/IA/logs/mcp-youtube-transcript.log`.
+- **Troubleshooting:** “Python 3.10 or newer is required” → install Python or use `KASAII_PYTHON`. “an instance is already running” → it is already up (KASAII or `--service`). If the header says “automatic translation into English” → no reliable original track was found and English was used; `tools/diagnose.py <URL>` shows what YouTube offers. Log: `~/IA/logs/mcp-youtube-transcript.log`.
 - Videos are subject to YouTube's terms and their authors' rights. Provided as is, without warranty.
 
 ## License

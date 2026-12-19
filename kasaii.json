@@ -9,16 +9,16 @@
     "it": "Trascrizione YouTube"
   },
   "summary": {
-    "es": "El texto original de un vídeo de YouTube, sin traducciones.",
-    "en": "The original text of a YouTube video, never a translation.",
-    "fr": "Le texte original d'une vidéo YouTube, jamais une traduction.",
-    "it": "Il testo originale di un video di YouTube, mai una traduzione."
+    "es": "La transcripción de un vídeo de YouTube, en su idioma original.",
+    "en": "The transcript of a YouTube video, in its original language.",
+    "fr": "La transcription d'une vidéo YouTube, dans sa langue originale.",
+    "it": "La trascrizione di un video di YouTube, nella sua lingua originale."
   },
   "description": {
-    "es": "Pega el enlace de un vídeo y el modelo lee su transcripción **en el idioma original** (español, inglés, ruso…), sin marcas de tiempo ni líneas repetidas. Nunca usa subtítulos autotraducidos, porque la traducción suma errores.\n\n- Respuestas paginadas para que quepan en el contexto del modelo.\n- Enlace para descargar el texto completo.\n- Se actualiza yt-dlp en cada arranque.",
-    "en": "Paste a video link and the model reads its transcript **in the original language** (Spanish, English, Russian…), without timestamps or repeated lines. It never uses auto-translated subtitles, because translation adds errors.\n\n- Paged answers so they fit the model's context.\n- Link to download the full text.\n- yt-dlp is updated at every start.",
-    "fr": "Collez le lien d'une vidéo et le modèle lit sa transcription **dans la langue originale** (espagnol, anglais, russe…), sans horodatage ni lignes répétées. Il n'utilise jamais de sous-titres traduits automatiquement, car la traduction ajoute des erreurs.\n\n- Réponses paginées pour tenir dans le contexte du modèle.\n- Lien pour télécharger le texte complet.\n- yt-dlp est mis à jour à chaque démarrage.",
-    "it": "Incolla il link di un video e il modello legge la sua trascrizione **nella lingua originale** (spagnolo, inglese, russo…), senza marcatori temporali né righe ripetute. Non usa mai sottotitoli tradotti automaticamente, perché la traduzione aggiunge errori.\n\n- Risposte a pagine, per stare nel contesto del modello.\n- Link per scaricare il testo completo.\n- yt-dlp viene aggiornato a ogni avvio."
+    "es": "Pega el enlace de un vídeo y el modelo lee su transcripción **en el idioma original** (español, inglés, ruso…), sin marcas de tiempo ni líneas repetidas. Evita los subtítulos autotraducidos, porque la traducción suma errores: solo si no encuentra una pista original fiable recurre al inglés, y lo avisa.\n\n- Respuestas paginadas para que quepan en el contexto del modelo.\n- Enlace para descargar el texto completo.\n- Se actualiza yt-dlp en cada arranque.",
+    "en": "Paste a video link and the model reads its transcript **in the original language** (Spanish, English, Russian…), without timestamps or repeated lines. It avoids auto-translated subtitles, because translation adds errors: only if it finds no reliable original track does it fall back to English, and it says so.\n\n- Paged answers so they fit the model's context.\n- Link to download the full text.\n- yt-dlp is updated at every start.",
+    "fr": "Collez le lien d'une vidéo et le modèle lit sa transcription **dans la langue originale** (espagnol, anglais, russe…), sans horodatage ni lignes répétées. Il évite les sous-titres traduits automatiquement, car la traduction ajoute des erreurs : ce n'est que sans piste originale fiable qu'il se rabat sur l'anglais, en le signalant.\n\n- Réponses paginées pour tenir dans le contexte du modèle.\n- Lien pour télécharger le texte complet.\n- yt-dlp est mis à jour à chaque démarrage.",
+    "it": "Incolla il link di un video e il modello legge la sua trascrizione **nella lingua originale** (spagnolo, inglese, russo…), senza marcatori temporali né righe ripetute. Evita i sottotitoli tradotti automaticamente, perché la traduzione aggiunge errori: solo se non trova una traccia originale affidabile ripiega sull'inglese, e lo segnala.\n\n- Risposte a pagine, per stare nel contesto del modello.\n- Link per scaricare il testo completo.\n- yt-dlp viene aggiornato a ogni avvio."
   },
   "emoji": "📝",
   "icon": "assets/icon.svg",

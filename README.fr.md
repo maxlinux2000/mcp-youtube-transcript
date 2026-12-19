@@ -6,7 +6,7 @@
 
 Renvoie la **transcription dans la langue originale** d'une vidéo YouTube (via [yt-dlp](https://github.com/yt-dlp/yt-dlp)), sans horodatage ni lignes répétées, pour qu'un modèle local puisse la lire et l'analyser.
 
-- **Piste originale uniquement.** Il ne télécharge jamais de sous-titres traduits automatiquement, car la traduction ajoute des erreurs. Un sous-titre manuel n'est utilisé que s'il est dans la langue originale de la vidéo ; sans piste originale, l'outil renvoie une erreur.
+- **Piste originale uniquement.** Il ne télécharge jamais de sous-titres traduits automatiquement, car la traduction ajoute des erreurs. Un sous-titre manuel n'est utilisé que s'il est dans la langue originale de la vidéo ; sans piste originale fiable, il se rabat sur l'**anglais** (manuel s'il existe ; sinon la traduction automatique que YouTube propose pour presque toute vidéo) et l'indique dans l'en-tête de la réponse. Il ne renvoie une erreur que si même cela n'existe pas.
 - **Streamable HTTP** (fonctionne aussi avec [Page Assist](https://github.com/n4ze3m/page-assist), qui n'accepte ni stdio ni SSE).
 - **Démarré et arrêté par KASAII** : aucun service en arrière-plan par défaut.
 - **Port libre automatique** : il réutilise le précédent ; s'il est occupé, il essaie 10005, 10006… et écrit l'URL réelle dans `mcp.json`.
@@ -114,7 +114,7 @@ Les messages sortent dans la langue active : `KASAII_LANG` au démarrage et les 
 
 - **Démarrage :** le lanceur exécute le serveur au premier plan ; celui-ci ouvre le port, écrit `mcp.json` de façon atomique et ne met yt-dlp à jour qu'ensuite. La première requête attend cette mise à jour (70 s max). `SIGTERM` l'arrête proprement.
 - **Sécurité :** il n'écoute que sur localhost, sans authentification ; ne l'exposez pas à un réseau. Une requête dont l'`Origin` est une page web étrangère reçoit 403 (les applications locales et les extensions de navigateur sont admises). La route de téléchargement ne sert que des `.txt` de son dossier privé (noms stricts, pas de liens symboliques). `/ping` ne donne que le nom et le PID.
-- **Dépannage :** « Python 3.10 ou supérieur est requis » → installez Python ou utilisez `KASAII_PYTHON`. « une instance est déjà en cours » → il tourne déjà (KASAII ou `--service`). Pas de piste originale → la vidéo n'a pas de sous-titres dans sa langue originale ; c'est voulu. Journal : `~/IA/logs/mcp-youtube-transcript.log`.
+- **Dépannage :** « Python 3.10 ou supérieur est requis » → installez Python ou utilisez `KASAII_PYTHON`. « une instance est déjà en cours » → il tourne déjà (KASAII ou `--service`). Si l'en-tête indique « traduction automatique en anglais » → aucune piste originale fiable n'a été trouvée et l'anglais a été utilisé ; `tools/diagnose.py <URL>` montre ce que YouTube propose. Journal : `~/IA/logs/mcp-youtube-transcript.log`.
 - Les vidéos relèvent des conditions de YouTube et des droits de leurs auteurs. Fourni tel quel, sans garantie.
 
 ## Licence

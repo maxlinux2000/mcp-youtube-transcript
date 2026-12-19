@@ -25,5 +25,8 @@
   "No se pudo conectar con YouTube. ¿Hay conexión a Internet?": "Could not connect to YouTube. Is there an Internet connection?",
   "YouTube ha rechazado la petición (demasiadas consultas o bloqueo temporal). Espera unos minutos y vuelve a intentarlo.": "YouTube rejected the request (too many requests or a temporary block). Wait a few minutes and try again.",
   "El vídeo no está disponible (privado, borrado, con restricción de edad o de otra región).": "The video is not available (private, deleted, age-restricted or from another region).",
-  "No se pudo obtener la transcripción de este vídeo. El detalle técnico está en el registro del servidor.": "Could not get the transcript of this video. The technical detail is in the server log."
+  "No se pudo obtener la transcripción de este vídeo. El detalle técnico está en el registro del servidor.": "Could not get the transcript of this video. The technical detail is in the server log.",
+  "traducción automática al inglés (no se encontró una pista original fiable)": "automatic translation into English (no reliable original track was found)",
+  "subtítulo manual en inglés (no se encontró una pista original fiable)": "manual English subtitle (no reliable original track was found)",
+  "Idioma del texto": "Text language"
 }
