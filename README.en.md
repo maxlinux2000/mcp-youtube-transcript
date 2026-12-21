@@ -22,7 +22,7 @@ The server has no interface of its own: its tools are used from the KASAII chat.
 
 ## Installing from the KASAII store
 
-In KASAII's MCP server store, pick **YouTube Transcript** and press *Install*. KASAII downloads the tagged version (`v1.0.0`) and runs, with no terminal and no administrator password:
+In KASAII's MCP server store, pick **YouTube Transcript** and press *Install*. KASAII downloads the tagged version (`v1.1.0`) and runs, with no terminal and no administrator password:
 
 ```text
 bash install.sh --home <folder> --no-service -y                                     (Linux and macOS)

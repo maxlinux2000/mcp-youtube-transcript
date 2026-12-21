@@ -22,7 +22,7 @@ Le serveur n'a pas d'interface propre : ses outils s'utilisent depuis le chat de
 
 ## Installation depuis la boutique KASAII
 
-Dans la boutique de serveurs MCP de KASAII, choisissez **Transcription YouTube** et appuyez sur *Installer*. KASAII télécharge la version étiquetée (`v1.0.0`) et exécute, sans terminal ni mot de passe administrateur :
+Dans la boutique de serveurs MCP de KASAII, choisissez **Transcription YouTube** et appuyez sur *Installer*. KASAII télécharge la version étiquetée (`v1.1.0`) et exécute, sans terminal ni mot de passe administrateur :
 
 ```text
 bash install.sh --home <dossier> --no-service -y                                    (Linux et macOS)
