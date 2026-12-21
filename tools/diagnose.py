@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright (C) 2026 maxlinux2000
-"""Diagnóstico de pistas de subtítulos de un vídeo: qué ofrece YouTube y cuál elige el servidor.
+"""Diagnóstico de un vídeo: subtítulos y pistas de audio que ofrece YouTube y cuáles elige el servidor.
 
 Solo muestra idiomas y parámetros públicos (lang, tlang, kind, caps), nunca firmas ni tokens.
 Ejecútalo con el Python del entorno virtual del servidor, desde la carpeta del repositorio o instalada:
@@ -46,4 +46,14 @@ for nombre in ("subtitles", "automatic_captions"):
     print("  sin tlang en la URL:", sin_tlang)
     for k, v in list(datos.items())[:6] + [(k, v) for k, v in datos.items() if k.endswith("-orig")]:
         print(f"  {k:12} {resumen(v)}")
+print("\npistas de audio (solo formatos de audio; sin URLs):")
+for f in info.get("formats") or []:
+    if f.get("vcodec") in (None, "none") and f.get("acodec") not in (None, "none") and f.get("language"):
+        print(f"  {str(f.get('format_id')):10} {str(f.get('language')):8} {str(f.get('ext')):5} abr={f.get('abr')}  {f.get('format_note')}")
+try:
+    import youtube_library as lib
+    lib.S = srv
+    print("audio que se descargaría ->", {k: v for k, v in lib._pistas_audio(info).items()} or "ninguno (¿YT_MCP_AUDIO_LANGS vacío o sin pistas?)")
+except Exception as e:  # la biblioteca es opcional
+    print("(no se pudo evaluar la selección de audio:", type(e).__name__, e, ")")
 print("\nelegir_pista ->", (lambda r: (r[1], r[2]) if r else None)(srv.elegir_pista(info)))

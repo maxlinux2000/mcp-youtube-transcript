@@ -87,6 +87,18 @@ None needed: it works right after installing (there is no `setup_url`). Optional
 | `YT_MCP_PORT` | *(previous one, else 10005)* | First port to try. If set, it is used instead of the previous one. |
 | `YT_MCP_AUTOUPDATE` | `1` | `0` disables the yt-dlp update at start. |
 | `YT_MCP_MAX_UPTIME_DAYS` | `0` | Exit after N days (code 75) so a service manager relaunches it. `0` = never. |
+| `YT_MCP_LLM_URL` | *(empty)* | OpenAI-compatible base URL of the model that summarizes, e.g. `http://127.0.0.1:8080/v1` (KASAII's engine). Empty = the tool does not exist. Use a local model: the video text is sent to it. |
+| `YT_MCP_LLM_MODEL` / `YT_MCP_LLM_API_KEY` | *(empty)* | Model name and key, if your server needs them. |
+| `YT_MCP_CHUNK_WORDS` | `1200` | Words per chunk. |
+| `YT_MCP_WAIT_SECONDS` | `40` | Seconds the tool waits before returning the progress. |
+| `YT_MCP_LIBRARY` | `1` | `1` on. `0` turns off the video library and its panel (see Tools). |
+| `YT_MCP_LIBRARY_DIR` | `biblioteca` | Folder for videos and data (relative to the server's folder, or absolute). |
+| `YT_MCP_RAG_DIR` | *(`<IA_DIR>/MCP/rag/inbox`)* | Folder watched by the RAG: the `.md` files are picked up automatically. |
+| `YT_MCP_LIBRARY_MAX_GB` | `5` | Space limit of the library. |
+| `YT_MCP_LIBRARY_MAX_VIDEOS` | `40` | Maximum videos per playlist. |
+| `YT_MCP_SUB_LANGS` | `es,en,fr,it` | Languages of the subtitles that are saved. |
+| `YT_MCP_AUDIO_LANGS` | *(= `YT_MCP_SUB_LANGS`)* | Extra audio languages to save if YouTube offers them. Empty = none. |
+| `YT_MCP_COMMENTS` | `20` | Top comments to save (`0` = none). |
 
 The port can change between starts; `mcp.json` always holds the real URL (copy it into external clients such as Page Assist). If the server is already running, a second start exits with a clear error.
 
@@ -99,6 +111,24 @@ Returns the title, original language, track source and the cleaned text. If it i
 Rough size: 11,000 characters ≈ 1,800–2,000 words ≈ 12–15 minutes of normal speech.
 
 The transcript is reused for 30 minutes: reading a long video page by page does not query YouTube again.
+
+`summarize_youtube_transcript(url)` — Summary with the local model (optional)
+
+Only exists if you set `YT_MCP_LLM_URL`. It splits the transcript into chunks of ~1,200 words, has the local model summarize each one and returns to the chat only the overall summary and the notes by part (never the full text, which stays behind the download link). A long video can take minutes: if it is not done in ~40 s it answers with the progress and you just call again with the same URL. The result is reused for 30 minutes. The summary is automatic and may contain errors.
+
+### Video library (optional)
+
+On by default (`YT_MCP_LIBRARY=0` turns it off), it adds a web panel that KASAII shows inside its interface (`web_url`) and the `list_video_library()` tool. **For personal use only**: respect copyright and YouTube's terms.
+
+- **Playlists only**: paste a playlist URL; single videos, channels and "Mix" playlists are not accepted. It downloads in 360p, with a queue, progress and a cancel button. It never downloads anything at install time.
+- **Space limit** (`YT_MCP_LIBRARY_MAX_GB`): when reached, the download stops and says so. One hour of video takes about 200–250 MB.
+- **`.vtt` subtitles** with a language selector like YouTube's: the original track and YouTube's automatic translations (marked as such) into the configured languages.
+- **One folder per video** (`biblioteca/videos/<ID>/`, with the ID from the YouTube URL): `<ID>.mp4`, `<ID>.json` (description, date, channel and the top comments), `<ID>.md` (the transcript for the RAG, a copy of which is sent to the inbox), the `.vtt` files, the thumbnail, the audio in other languages if it exists and an `index.html`.
+- **A page with a player** (`/videos/<ID>/`, that folder's `index.html`, in plain JavaScript): subtitles; `F` full screen; `→` and `←` skip forward and back 20 s; space pauses; **− / +** buttons for speed (0.25×–3×); **flags** to choose the language: if there is audio in that language it plays (the automatic dubbing YouTube publishes for some videos), otherwise the original audio stays with subtitles; a CC button; the description (with clickable links and times) and the comments. `#t=seconds` opens the video at that point.
+- **Transcript for the RAG**: one `.md` per video (`Playlist - Title (ID).md`) in `~/IA/MCP/rag/inbox`, which the RAG watches and processes by itself. It has a YAML header (`title`, `channel`, `playlist`, `published`, `duration`, `video_url`, `source_url`, `language`) and the text with a `[HH:MM:SS]` mark at the start of each line. `video_url` is the local link `/video/<ID>.mp4`, which accepts `#t=seconds`. The file is written once, when the video is complete, and never rewritten; if the port changes later, the links in `.md` files already delivered are not updated (the server reuses the previous port whenever it is free).
+- Requests to YouTube go **one at a time**, with a 2 s pause between them. When a subtitle or audio track does not exist, YouTube often answers "429 too many requests": it is treated as "not available" and the next one is tried, with no retries.
+- `ffmpeg` is only needed if YouTube does not offer the ready-made 360p format (optional; if missing, that video is skipped with a notice).
+- Videos live in the `biblioteca/` folder and are kept on update.
 
 Messages come out in the active language: `KASAII_LANG` at start and the `X-Kasaii-Lang` / `Accept-Language` headers on every call.
 

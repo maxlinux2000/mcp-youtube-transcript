@@ -1,0 +1,143 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<!-- Copyright (C) 2026 maxlinux2000 -->
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Biblioteca de vídeos</title>
+<style>
+:root{--bg:#fff;--card:#f4f4f6;--ink:#1c1c1e;--mut:#6b6b70;--ac:#c4262e;--line:#dcdce0;--ok:#1d7a3c}
+:root[data-theme=dark]{--bg:#16161a;--card:#202026;--ink:#ececf0;--mut:#9a9aa3;--ac:#ff6b6b;--line:#33333b;--ok:#5fd68a}
+*{box-sizing:border-box}
+body{margin:0;padding:14px;background:var(--bg);color:var(--ink);font:14px/1.4 system-ui,sans-serif}
+body.embed h1{display:none}
+h1{font-size:1.15rem;margin:0 0 10px}h2{font-size:1rem;margin:18px 0 8px}
+form{display:flex;gap:8px;flex-wrap:wrap}
+input[type=url]{flex:1;min-width:220px;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink)}
+button{padding:8px 14px;border:0;border-radius:8px;background:var(--ac);color:#fff;cursor:pointer;font:inherit}
+button.s{background:var(--card);color:var(--ink);border:1px solid var(--line)}
+button.d{background:transparent;color:var(--mut);border:1px solid var(--line);padding:4px 10px;font-size:.85em}
+.mut{color:var(--mut);font-size:.9em}.err{color:var(--ac)}.ok{color:var(--ok)}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:12px}
+.card{background:var(--card);border-radius:10px;overflow:hidden;display:flex;flex-direction:column}
+.card img,.card .ph{width:100%;aspect-ratio:16/9;object-fit:cover;background:#000;display:block}
+.card .b{padding:8px 10px;display:flex;flex-direction:column;gap:6px;flex:1}
+.card a{color:var(--ink);text-decoration:none;font-weight:600}
+.card a:hover{color:var(--ac)}
+.bar{height:6px;background:var(--line);border-radius:3px;overflow:hidden;margin-top:6px}
+.bar i{display:block;height:100%;background:var(--ac)}
+.box{background:var(--card);border-radius:10px;padding:10px 12px;margin-top:12px}
+.row{display:flex;justify-content:space-between;align-items:center;gap:8px}
+</style>
+</head>
+<body>
+<h1 data-t="Biblioteca de vídeos">Biblioteca de vídeos</h1>
+<form id="f">
+  <input type="url" id="u" required data-ph="URL de una lista de reproducción de YouTube" placeholder="URL de una lista de reproducción de YouTube">
+  <button type="submit" data-t="Añadir lista">Añadir lista</button>
+</form>
+<p class="mut" data-t="Solo para uso personal. Respeta los derechos de autor.">Solo para uso personal. Respeta los derechos de autor.</p>
+<div id="msg" role="status"></div>
+<div id="job"></div>
+<div id="errs"></div>
+<div id="lib"></div>
+<div id="disk" class="mut"></div>
+<script>
+"use strict";
+let dic = {}, lang = "es", busy = false, timer = null;
+const q = new URLSearchParams(location.search);
+const T = (es, d) => { let s = dic[es] || es; for (const k in (d || {})) s = s.split("{" + k + "}").join(d[k]); return s; };
+const el = (tag, props, ...kids) => {
+  const n = document.createElement(tag);
+  for (const k in (props || {})) {
+    if (k === "class") n.className = props[k]; else if (k === "on") for (const e in props.on) n.addEventListener(e, props.on[e]);
+    else n.setAttribute(k, props[k]);
+  }
+  for (const c of kids.flat()) if (c != null) n.append(c.nodeType ? c : document.createTextNode(String(c)));
+  return n;
+};
+const gb = b => (b / 1073741824).toFixed(b < 1e10 ? 2 : 1);
+const qs = () => "?embed=kasaii&lang=" + lang + (document.documentElement.dataset.theme ? "&theme=" + document.documentElement.dataset.theme : "");
+
+function setTheme(t) { if (t === "dark" || t === "light") document.documentElement.dataset.theme = t; }
+async function setLang(l) {
+  if (!["es", "en", "fr", "it"].includes(l)) l = "en";
+  lang = l; document.documentElement.lang = l;
+  try { dic = await (await fetch("api/i18n/" + l)).json(); } catch (e) { dic = {}; }
+  document.querySelectorAll("[data-t]").forEach(n => { n.textContent = T(n.dataset.t); });
+  document.querySelectorAll("[data-ph]").forEach(n => { n.placeholder = T(n.dataset.ph); });
+  document.title = T("Biblioteca de vídeos");
+  load();
+}
+async function api(path, body) {
+  const r = await fetch(path + (path.includes("?") ? "&" : "?") + "lang=" + lang, body === undefined ? {} : {
+    method: "POST", headers: {"Content-Type": "application/json", "X-YT-UI": "1"}, body: JSON.stringify(body)});
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(j.error || T("Sin conexión con el servidor"));
+  return j;
+}
+function say(text, cls) { const m = document.getElementById("msg"); m.replaceChildren(text ? el("p", {class: cls || "mut"}, text) : ""); }
+
+async function load() {
+  let s;
+  try { s = await api("api/state"); } catch (e) { say(e.message, "err"); return; }
+  draw(s);
+  clearTimeout(timer);
+  if (s.ocupado || s.cola) timer = setTimeout(load, 2000);
+}
+function draw(s) {
+  const job = document.getElementById("job");
+  if (s.ocupado) {
+    const d = s.descarga;
+    job.replaceChildren(el("div", {class: "box"},
+      el("div", {class: "row"}, el("strong", {}, T("Descargando")),
+        el("button", {class: "s", on: {click: () => act(() => api("api/cancel", {}))}}, T("Cancelar"))),
+      el("div", {class: "mut"}, d.titulo || "…"),
+      el("div", {class: "mut"}, T("{h} de {n} vídeos", {h: d.hecho, n: d.total || "?"}) + (s.cola ? " · " + T("{n} en cola", {n: s.cola}) : "")),
+      el("div", {class: "bar"}, el("i", {style: "width:" + Math.max(2, d.pct) + "%"}))));
+  } else job.replaceChildren();
+  const errs = document.getElementById("errs");
+  errs.replaceChildren(...(s.aviso ? [el("p", {class: "mut"}, s.aviso)] : []),
+    ...s.errores.map(e => el("p", {class: "err"}, (e.titulo ? e.titulo + ": " : "") + e.texto)));
+  const lib = document.getElementById("lib");
+  if (!s.listas.length) { lib.replaceChildren(el("p", {class: "mut"}, T("Aún no hay vídeos. Añade una lista de reproducción."))); }
+  else lib.replaceChildren(...s.listas.map(l => el("section", {}, el("h2", {}, l.titulo),
+    el("div", {class: "grid"}, l.videos.map(v => card(v))))));
+  document.getElementById("disk").textContent =
+    T("Espacio usado") + ": " + gb(s.uso) + " / " + gb(s.limite) + " GB · " + T("libre") + ": " + gb(s.libre) + " GB · RAG: " + s.rag;
+}
+function card(v) {
+  const href = "videos/" + v.id + "/" + qs();
+  let sure = false;
+  const del = el("button", {class: "d", on: {click: () => {
+    if (!sure) { sure = true; del.textContent = T("¿Seguro? Pulsa otra vez"); setTimeout(() => { sure = false; del.textContent = T("Quitar"); }, 4000); return; }
+    act(() => api("api/remove", {id: v.id}));
+  }}}, T("Quitar"));
+  return el("div", {class: "card"},
+    el("a", {href}, v.miniatura ? el("img", {src: "thumb/" + v.id + ".jpg", alt: "", loading: "lazy"}) : el("div", {class: "ph"})),
+    el("div", {class: "b"}, el("a", {href}, v.titulo),
+      el("div", {class: "mut"}, v.duracion + " · " + T("{n} subtítulos", {n: v.subs}) + " · " + (v.bytes / 1048576).toFixed(0) + " MB"),
+      el("div", {class: "row"}, el("a", {href, class: "mut"}, T("Ver")), del)));
+}
+async function act(work) {
+  try { const r = await work(); say(r && r.mensaje, "ok"); } catch (e) { say(e.message, "err"); }
+  load();
+}
+document.getElementById("f").addEventListener("submit", ev => {
+  ev.preventDefault();
+  const u = document.getElementById("u");
+  act(() => api("api/add", {url: u.value.trim()}).then(r => { u.value = ""; return r; }));
+});
+window.addEventListener("message", ev => {
+  if (ev.source !== window.parent) return;
+  const d = ev.data || {};
+  if (d.type === "kasaii:theme") setTheme(d.theme);
+  if (d.type === "kasaii:lang") setLang(d.lang);
+});
+if (q.get("embed") === "kasaii") document.body.classList.add("embed");
+setTheme(q.get("theme"));
+setLang(q.get("lang") || (navigator.language || "en").slice(0, 2));
+</script>
+</body>
+</html>

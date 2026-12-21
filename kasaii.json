@@ -15,15 +15,20 @@
     "it": "La trascrizione di un video di YouTube, nella sua lingua originale."
   },
   "description": {
-    "es": "Pega el enlace de un vídeo y el modelo lee su transcripción **en el idioma original** (español, inglés, ruso…), sin marcas de tiempo ni líneas repetidas. Evita los subtítulos autotraducidos, porque la traducción suma errores: solo si no encuentra una pista original fiable recurre al inglés, y lo avisa.\n\n- Respuestas paginadas para que quepan en el contexto del modelo.\n- Enlace para descargar el texto completo.\n- Se actualiza yt-dlp en cada arranque.",
-    "en": "Paste a video link and the model reads its transcript **in the original language** (Spanish, English, Russian…), without timestamps or repeated lines. It avoids auto-translated subtitles, because translation adds errors: only if it finds no reliable original track does it fall back to English, and it says so.\n\n- Paged answers so they fit the model's context.\n- Link to download the full text.\n- yt-dlp is updated at every start.",
-    "fr": "Collez le lien d'une vidéo et le modèle lit sa transcription **dans la langue originale** (espagnol, anglais, russe…), sans horodatage ni lignes répétées. Il évite les sous-titres traduits automatiquement, car la traduction ajoute des erreurs : ce n'est que sans piste originale fiable qu'il se rabat sur l'anglais, en le signalant.\n\n- Réponses paginées pour tenir dans le contexte du modèle.\n- Lien pour télécharger le texte complet.\n- yt-dlp est mis à jour à chaque démarrage.",
-    "it": "Incolla il link di un video e il modello legge la sua trascrizione **nella lingua originale** (spagnolo, inglese, russo…), senza marcatori temporali né righe ripetute. Evita i sottotitoli tradotti automaticamente, perché la traduzione aggiunge errori: solo se non trova una traccia originale affidabile ripiega sull'inglese, e lo segnala.\n\n- Risposte a pagine, per stare nel contesto del modello.\n- Link per scaricare il testo completo.\n- yt-dlp viene aggiornato a ogni avvio."
+    "es": "Pega el enlace de un vídeo y el modelo lee su transcripción **en el idioma original** (español, inglés, ruso…), sin marcas de tiempo ni líneas repetidas. Evita los subtítulos autotraducidos, porque la traducción suma errores: solo si no encuentra una pista original fiable recurre al inglés, y lo avisa.\n\n- Respuestas paginadas para que quepan en el contexto del modelo.\n- Enlace para descargar el texto completo.\n- Se actualiza yt-dlp en cada arranque.\n\n**Biblioteca de vídeos (activada por defecto; `YT_MCP_LIBRARY=0` la desactiva):** pega una lista de reproducción y se guarda en 360p con subtítulos en los idiomas europeos principales, una página con reproductor para verla desde el panel y un `.md` con la transcripción (con marcas de tiempo) en el inbox del RAG. Solo listas (no vídeos sueltos ni canales), con límite de espacio. Solo para uso personal.",
+    "en": "Paste a video link and the model reads its transcript **in the original language** (Spanish, English, Russian…), without timestamps or repeated lines. It avoids auto-translated subtitles, because translation adds errors: only if it finds no reliable original track does it fall back to English, and it says so.\n\n- Paged answers so they fit the model's context.\n- Link to download the full text.\n- yt-dlp is updated at every start.\n\n**Video library (on by default; `YT_MCP_LIBRARY=0` turns it off):** paste a playlist and it is saved in 360p with subtitles in the main European languages, a page with a player to watch it from the panel and a `.md` with the timestamped transcript in the RAG inbox. Playlists only (no single videos or channels), with a space limit. For personal use only.",
+    "fr": "Collez le lien d'une vidéo et le modèle lit sa transcription **dans la langue originale** (espagnol, anglais, russe…), sans horodatage ni lignes répétées. Il évite les sous-titres traduits automatiquement, car la traduction ajoute des erreurs : ce n'est que sans piste originale fiable qu'il se rabat sur l'anglais, en le signalant.\n\n- Réponses paginées pour tenir dans le contexte du modèle.\n- Lien pour télécharger le texte complet.\n- yt-dlp est mis à jour à chaque démarrage.\n\n**Bibliothèque de vidéos (activée par défaut ; `YT_MCP_LIBRARY=0` la désactive) :** collez une liste de lecture et elle est enregistrée en 360p avec sous-titres dans les principales langues européennes, une page avec lecteur pour la regarder depuis le panneau et un `.md` avec la transcription horodatée dans l'inbox du RAG. Listes uniquement (ni vidéos seules ni chaînes), avec limite d'espace. Usage personnel uniquement.",
+    "it": "Incolla il link di un video e il modello legge la sua trascrizione **nella lingua originale** (spagnolo, inglese, russo…), senza marcatori temporali né righe ripetute. Evita i sottotitoli tradotti automaticamente, perché la traduzione aggiunge errori: solo se non trova una traccia originale affidabile ripiega sull'inglese, e lo segnala.\n\n- Risposte a pagine, per stare nel contesto del modello.\n- Link per scaricare il testo completo.\n- yt-dlp viene aggiornato a ogni avvio.\n\n**Libreria di video (attiva per impostazione predefinita; `YT_MCP_LIBRARY=0` la disattiva):** incolla una playlist e viene salvata in 360p con sottotitoli nelle principali lingue europee, una pagina con lettore per guardarla dal pannello e un `.md` con la trascrizione con marcatori temporali nell'inbox del RAG. Solo playlist (né video singoli né canali), con limite di spazio. Solo per uso personale."
   },
   "emoji": "📝",
   "icon": "assets/icon.svg",
   "category": "media",
-  "tags": ["youtube", "transcript", "subtitles", "yt-dlp"],
+  "tags": [
+    "youtube",
+    "transcript",
+    "subtitles",
+    "yt-dlp"
+  ],
   "tools": [
     {
       "name": "get_youtube_transcript",
@@ -34,32 +39,110 @@
         "it": "Ottiene la trascrizione originale di un video di YouTube"
       },
       "examples": {
-        "es": ["Resúmeme este vídeo: https://www.youtube.com/watch?v=…"],
-        "en": ["Summarize this video: https://www.youtube.com/watch?v=…"],
-        "fr": ["Résume cette vidéo : https://www.youtube.com/watch?v=…"],
-        "it": ["Riassumi questo video: https://www.youtube.com/watch?v=…"]
+        "es": [
+          "Resúmeme este vídeo: https://www.youtube.com/watch?v=…"
+        ],
+        "en": [
+          "Summarize this video: https://www.youtube.com/watch?v=…"
+        ],
+        "fr": [
+          "Résume cette vidéo : https://www.youtube.com/watch?v=…"
+        ],
+        "it": [
+          "Riassumi questo video: https://www.youtube.com/watch?v=…"
+        ]
+      }
+    },
+    {
+      "name": "summarize_youtube_transcript",
+      "optional": true,
+      "description": {
+        "es": "Resume con el modelo local un vídeo largo (solo si se configura YT_MCP_LLM_URL)",
+        "en": "Summarizes a long video with the local model (only if YT_MCP_LLM_URL is set)",
+        "fr": "Résume une longue vidéo avec le modèle local (seulement si YT_MCP_LLM_URL est défini)",
+        "it": "Riassume un video lungo con il modello locale (solo se YT_MCP_LLM_URL è impostato)"
+      }
+    },
+    {
+      "name": "list_video_library",
+      "optional": true,
+      "description": {
+        "es": "Lista los vídeos guardados en la biblioteca local (salvo con YT_MCP_LIBRARY=0)",
+        "en": "Lists the videos saved in the local library (unless YT_MCP_LIBRARY=0)",
+        "fr": "Liste les vidéos enregistrées dans la bibliothèque locale (sauf avec YT_MCP_LIBRARY=0)",
+        "it": "Elenca i video salvati nella libreria locale (tranne con YT_MCP_LIBRARY=0)"
       }
     }
   ],
   "requirements": {
-    "os": ["linux", "macos", "windows"],
+    "os": [
+      "linux",
+      "macos",
+      "windows"
+    ],
     "ram_gb": 0.3,
     "disk_gb": 0.4,
-    "programs": []
+    "programs": [
+      {
+        "name": "ffmpeg",
+        "bundled": false,
+        "optional": true,
+        "why": {
+          "es": "Solo para la biblioteca de vídeos: une audio y vídeo cuando YouTube no ofrece el formato 360p ya unido",
+          "en": "Only for the video library: merges audio and video when YouTube does not offer the ready-made 360p format",
+          "fr": "Seulement pour la bibliothèque de vidéos : réunit l'audio et la vidéo quand YouTube n'offre pas le format 360p déjà assemblé",
+          "it": "Solo per la libreria di video: unisce audio e video quando YouTube non offre il formato 360p già pronto"
+        },
+        "check": [
+          "ffmpeg",
+          "-version"
+        ],
+        "apt": [
+          "ffmpeg"
+        ],
+        "dnf": [
+          "ffmpeg-free"
+        ],
+        "pacman": [
+          "ffmpeg"
+        ]
+      }
+    ]
   },
-  "setup": {"needed": false},
+  "setup": {
+    "needed": false
+  },
   "permissions": {
     "network": {
-      "es": "Pide a YouTube el vídeo y sus subtítulos (se envía la URL que tú le das) y, al arrancar, comprueba en PyPI si hay una versión nueva de yt-dlp.",
-      "en": "Asks YouTube for the video and its subtitles (the URL you give it is sent) and, at start, checks PyPI for a newer yt-dlp.",
-      "fr": "Interroge YouTube pour la vidéo et ses sous-titres (l'URL que vous lui donnez est envoyée) et, au démarrage, cherche sur PyPI une version plus récente de yt-dlp.",
-      "it": "Chiede a YouTube il video e i suoi sottotitoli (viene inviato l'URL che gli dai) e, all'avvio, controlla su PyPI se c'è una versione più recente di yt-dlp."
+      "es": "Pide a YouTube el vídeo y sus subtítulos (se envía la URL que tú le das) y, al arrancar, comprueba en PyPI si hay una versión nueva de yt-dlp. Con la biblioteca activada, descarga también los vídeos de las listas que añadas y su miniatura, y los guarda en tu carpeta.",
+      "en": "Asks YouTube for the video and its subtitles (the URL you give it is sent) and, at start, checks PyPI for a newer yt-dlp. With the library on, it also downloads the videos of the playlists you add, and their thumbnail, and keeps them in your folder.",
+      "fr": "Interroge YouTube pour la vidéo et ses sous-titres (l'URL que vous lui donnez est envoyée) et, au démarrage, cherche sur PyPI une version plus récente de yt-dlp. Avec la bibliothèque activée, il télécharge aussi les vidéos des listes que vous ajoutez, et leur miniature, et les garde dans votre dossier.",
+      "it": "Chiede a YouTube il video e i suoi sottotitoli (viene inviato l'URL che gli dai) e, all'avvio, controlla su PyPI se c'è una versione più recente di yt-dlp. Con la libreria attiva scarica anche i video delle playlist che aggiungi e la loro miniatura, e li conserva nella tua cartella."
     }
   },
   "install": {
-    "posix": ["bash", "install.sh", "--home", "{target}", "--no-service", "-y"],
-    "windows": ["powershell", "-ExecutionPolicy", "Bypass", "-File", "install.ps1", "-Target", "{target}", "-NoService"]
+    "posix": [
+      "bash",
+      "install.sh",
+      "--home",
+      "{target}",
+      "--no-service",
+      "-y"
+    ],
+    "windows": [
+      "powershell",
+      "-ExecutionPolicy",
+      "Bypass",
+      "-File",
+      "install.ps1",
+      "-Target",
+      "{target}",
+      "-NoService"
+    ]
   },
   "license": "GPL-3.0-or-later",
-  "homepage": "https://github.com/maxlinux2000/mcp-youtube-transcript"
+  "homepage": "https://github.com/maxlinux2000/mcp-youtube-transcript",
+  "data": [
+    "biblioteca/"
+  ]
 }

@@ -62,6 +62,7 @@ def rpc(url, metodo, params=None):
 ok("existe el lanzador", lanzador.is_file(), str(lanzador))
 ok("existe el entorno virtual", (d / ".venv").is_dir())
 ok("existen las traducciones", (d / "i18n" / "en.json").is_file())
+ok("existen la biblioteca y su panel", (d / "youtube_library.py").is_file() and (d / "web" / "index.html").is_file() and (d / "web" / "player.html").is_file())
 if fallos:
     sys.exit(1)
 

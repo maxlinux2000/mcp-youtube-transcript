@@ -129,7 +129,7 @@ for c in "${KASAII_PYTHON:-}" python3.13 python3.12 python3.11 python3.10 python
 done
 [[ -n "$PYTHON" ]] || fallo no_python_linux
 
-ARCHIVOS_BASE=(youtube_transcript_server.py requirements.txt "$LANZADOR_SH" "$LANZADOR_BAT")
+ARCHIVOS_BASE=(youtube_transcript_server.py youtube_library.py web/index.html web/player.html requirements.txt "$LANZADOR_SH" "$LANZADOR_BAT")
 for f in "${ARCHIVOS_BASE[@]}"; do
   [[ -f "$DIR_ORIGEN/$f" ]] || fallo missing_file "$DIR_ORIGEN/$f"
 done
@@ -164,7 +164,7 @@ fi
 
 # ---------- Archivos ----------
 info installing_in "$DIR_INSTALL"
-mkdir -p "$DIR_INSTALL" "$DIR_INSTALL/i18n"
+mkdir -p "$DIR_INSTALL" "$DIR_INSTALL/i18n" "$DIR_INSTALL/web"
 for f in "${ARCHIVOS_BASE[@]}"; do
   [[ "$DIR_ORIGEN/$f" -ef "$DIR_INSTALL/$f" ]] || cp "$DIR_ORIGEN/$f" "$DIR_INSTALL/$f"
 done
@@ -213,6 +213,11 @@ if [[ ! -f "$DIR_INSTALL/$ENV_FILE" ]]; then
     echo "# YT_MCP_AUTOUPDATE=1"
     msg env_c7; echo
     echo "# YT_MCP_MAX_UPTIME_DAYS=0"
+    msg env_c8; echo
+    echo "# YT_MCP_LLM_URL=http://127.0.0.1:8080/v1"
+    msg env_c9; echo
+    echo "# YT_MCP_LIBRARY=1"
+    echo "# YT_MCP_LIBRARY_MAX_GB=5"
   } > "$DIR_INSTALL/$ENV_FILE"
   info env_created "$ENV_FILE"
 fi

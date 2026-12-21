@@ -8,3 +8,4 @@ mcp.json.invalido
 *.env
 *.log
 .kasaii-installed.json
+biblioteca/

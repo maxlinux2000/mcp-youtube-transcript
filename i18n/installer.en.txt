@@ -51,4 +51,6 @@ env_c4=# First port to try; if it is busy the next free one is used.
 env_c5=# If unset, the one from the previous run is reused.
 env_c6=# 0 = do not update yt-dlp at start
 env_c7=# Exit by itself after N days (only useful as a service; 0 = never)
+env_c8=# Optional: local model that summarizes long videos (OpenAI-compatible URL, e.g. KASAII's engine)
+env_c9=# Video library and its panel in KASAII (on by default; set 0 to turn it off; personal use only)
 usage=Installs the youtube-transcript MCP server so that KASAII can start it.\nIt does not start it or create any service.\n\nUsage: install.sh [options]\n\n  --home FOLDER   destination folder (default $IA_DIR/MCP/youtube-transcript)\n  --service       also create a user service (systemd, launchd or scheduled task)\n                  that keeps it running, for use without KASAII\n  --no-service    accepted, does nothing (this is the default behaviour)\n  --uninstall     remove the service and delete the folder\n  -y              accepted (the installer never asks anything)\n  -h, --help      show this help\n\nVariables: IA_DIR, KASAII_LANG, KASAII_PYTHON, YT_MCP_PORT, YT_MCP_HOST.

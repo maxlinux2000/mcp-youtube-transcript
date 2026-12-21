@@ -4,7 +4,8 @@
 """Comprueba las traducciones (falla si falta o sobra alguna clave).
 
  1. i18n/en.json, fr.json, it.json: mismas claves, mismos {marcadores}, y las claves son
-    exactamente los textos pasados a t("...") en youtube_transcript_server.py.
+    exactamente los textos pasados a t("...") en youtube_transcript_server.py y
+    youtube_library.py, y los de T("...") / data-t / data-ph de web/*.html.
  2. i18n/installer.{es,en,fr,it}.txt: mismas claves y mismos %s, y las claves son las que
     usan los instaladores (msg / T).
 Uso: python3 tools/check_i18n.py   (desde la raíz del repositorio o con la ruta como argumento)
@@ -18,16 +19,24 @@ if not (raiz / "youtube_transcript_server.py").exists():
 errores = []
 marcadores = lambda s: sorted(re.findall(r"\{(\w+)\}", s))
 
-# --- servidor
+# --- servidor (y módulos que usan t() o el panel web)
 usados = set()
-arbol = ast.parse((raiz / "youtube_transcript_server.py").read_text(encoding="utf-8"))
-for n in ast.walk(arbol):
-    if isinstance(n, ast.Call) and isinstance(n.func, ast.Name) and n.func.id == "t" and n.args:
-        # el argumento puede ser varios literales pegados (ast ya los une)
-        if isinstance(n.args[0], ast.Constant) and isinstance(n.args[0].value, str):
-            usados.add(n.args[0].value)
-        else:
-            errores.append(f"línea {n.lineno}: t() con un argumento que no es un literal")
+def literales_t(ruta):
+    arbol = ast.parse(ruta.read_text(encoding="utf-8"))
+    for n in ast.walk(arbol):
+        if isinstance(n, ast.Call) and isinstance(n.func, ast.Name) and n.func.id == "t" and n.args:
+            # el argumento puede ser varios literales pegados (ast ya los une)
+            if isinstance(n.args[0], ast.Constant) and isinstance(n.args[0].value, str):
+                usados.add(n.args[0].value)
+            else:
+                errores.append(f"{ruta.name} línea {n.lineno}: t() con un argumento que no es un literal")
+literales_t(raiz / "youtube_transcript_server.py")
+if (raiz / "youtube_library.py").exists():
+    literales_t(raiz / "youtube_library.py")
+for web in sorted((raiz / "web").glob("*.html")) if (raiz / "web").is_dir() else []:
+    codigo = web.read_text(encoding="utf-8")
+    usados |= set(re.findall(r'\bT\(\s*"((?:[^"\\]|\\.)+)"', codigo))
+    usados |= set(re.findall(r'\bdata-(?:t|ph)="([^"]+)"', codigo))
 cat = {l: json.loads((raiz / "i18n" / f"{l}.json").read_text(encoding="utf-8")) for l in ("en", "fr", "it")}
 for l, d in cat.items():
     for k in usados - set(d): errores.append(f"{l}.json: falta la clave «{k[:60]}»")

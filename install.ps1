@@ -40,7 +40,7 @@ $Tarea       = 'youtube-mcp'
 if ($env:IA_DIR) { $IaDir = $env:IA_DIR } else { $IaDir = Join-Path $env:USERPROFILE 'IA' }
 $DirOrigen   = $PSScriptRoot
 $Log         = Join-Path (Join-Path $IaDir 'logs') "mcp-$Carpeta.log"
-$Archivos    = @('youtube_transcript_server.py', 'requirements.txt', $LanzadorBat, $LanzadorSh)
+$Archivos    = @('youtube_transcript_server.py', 'youtube_library.py', 'web\index.html', 'web\player.html', 'requirements.txt', $LanzadorBat, $LanzadorSh)
 $Ok = [string][char]0x2714
 $Ko = [string][char]0x2718
 $Flecha = [string][char]0x2192
@@ -227,6 +227,7 @@ if (@(Procesos-Del-Venv).Count -gt 0) {
 Info (T 'installing_in' $DirInstall)
 New-Item -ItemType Directory -Force -Path $DirInstall | Out-Null
 New-Item -ItemType Directory -Force -Path (Join-Path $DirInstall 'i18n') | Out-Null
+New-Item -ItemType Directory -Force -Path (Join-Path $DirInstall 'web') | Out-Null
 foreach ($f in $Archivos) {
     $origen = Join-Path $DirOrigen $f
     $destino = Join-Path $DirInstall $f
@@ -287,6 +288,11 @@ if (-not (Test-Path -LiteralPath $RutaEnv)) {
     $l.Add('# YT_MCP_AUTOUPDATE=1')
     $l.Add((T 'env_c7'))
     $l.Add('# YT_MCP_MAX_UPTIME_DAYS=0')
+    $l.Add((T 'env_c8'))
+    $l.Add('# YT_MCP_LLM_URL=http://127.0.0.1:8080/v1')
+    $l.Add((T 'env_c9'))
+    $l.Add('# YT_MCP_LIBRARY=1')
+    $l.Add('# YT_MCP_LIBRARY_MAX_GB=5')
     Escribir-Texto $RutaEnv (($l -join "`r`n") + "`r`n")
     Info (T 'env_created' $EnvFile)
 }
