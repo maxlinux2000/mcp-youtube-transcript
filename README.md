@@ -22,7 +22,7 @@ El servidor no tiene interfaz propia: sus herramientas se usan desde el chat de 
 
 ## Instalación desde la tienda de KASAII
 
-En la tienda de servidores MCP de KASAII, elige **Transcripción de YouTube** y pulsa *Instalar*. KASAII descarga la versión etiquetada (`v1.1.0`) y ejecuta, sin terminal y sin contraseña de administrador:
+En la tienda de servidores MCP de KASAII, elige **Transcripción de YouTube** y pulsa *Instalar*. KASAII descarga la versión etiquetada (`v1.2.0`) y ejecuta, sin terminal y sin contraseña de administrador:
 
 ```text
 bash install.sh --home <carpeta> --no-service -y                                    (Linux y macOS)
@@ -95,7 +95,7 @@ No necesita: funciona nada más instalarlo (no hay `setup_url`). Los ajustes opc
 | `YT_MCP_LIBRARY_DIR` | `biblioteca` | Carpeta de los vídeos y datos (relativa a la del servidor, o absoluta). |
 | `YT_MCP_RAG_DIR` | *(`<IA_DIR>/MCP/rag/inbox`)* | Carpeta que vigila el RAG: los `.md` entran solos. |
 | `YT_MCP_LIBRARY_MAX_GB` | `5` | Límite de espacio de la biblioteca. |
-| `YT_MCP_LIBRARY_MAX_VIDEOS` | `40` | Máximo de vídeos por lista. |
+| `YT_MCP_LIBRARY_MAX_VIDEOS` | `100` | Máximo de vídeos por lista. |
 | `YT_MCP_SUB_LANGS` | `es,en,fr,it` | Idiomas de los subtítulos que se guardan. |
 | `YT_MCP_AUDIO_LANGS` | *(= `YT_MCP_SUB_LANGS`)* | Idiomas de audio extra que se guardan si YouTube los ofrece. Vacío = ninguno. |
 | `YT_MCP_COMMENTS` | `20` | Comentarios más votados que se guardan (`0` = ninguno). |
@@ -128,6 +128,9 @@ Está activada por defecto (`YT_MCP_LIBRARY=0` la desactiva) y añade un panel w
 - **Transcripción para el RAG**: un `.md` por vídeo (`Lista - Título (ID).md`) en `~/IA/MCP/rag/inbox`, que el RAG vigila y procesa solo. Lleva una cabecera YAML (`title`, `channel`, `playlist`, `published`, `duration`, `video_url`, `source_url`, `language`) y el texto con una marca `[HH:MM:SS]` al inicio de cada línea. `video_url` es el enlace local `/video/<ID>.mp4`, que admite `#t=segundos`. El fichero se escribe una sola vez, cuando el vídeo ya está completo, y nunca se reescribe; si el puerto cambia más tarde, los enlaces de los `.md` ya entregados no se actualizan (el servidor reutiliza el puerto anterior siempre que está libre).
 - Las peticiones a YouTube van **de una en una**, con una pausa de 2 s entre ellas. Si una pista de subtítulos o de audio no existe, YouTube suele responder «429 too many requests»: se toma como «no disponible» y se sigue con la siguiente, sin reintentar.
 - `ffmpeg` solo hace falta si YouTube no ofrece el formato 360p ya unido (opcional; si falta, ese vídeo se salta con un aviso).
+- **Gestión de listas**: junto al nombre de cada lista hay un botón **Actualizar** (busca vídeos nuevos en YouTube y baja solo los que faltan; un vídeo que quitaste a mano no vuelve) y **Borrar lista** (borra la lista y sus vídeos del disco; para confirmar hay que copiar y pegar su nombre exacto).
+- **Progreso y reanudación**: la barra usa el total de vídeos de la tanda como referencia y muestra el título, la fase y la velocidad. Si se corta la luz o el servidor, al arrancar retoma solo la cola pendiente; si se cae la red, espera y reintenta (15 s, luego cada vez más, hasta 5 min) hasta que vuelva. «Cancelar» detiene también la reanudación.
+- **Subtítulos solo en `YT_MCP_SUB_LANGS`** (por defecto es, en, fr, it): no se guardan otros idiomas, aunque sea el original del vídeo.
 - Los vídeos están en la carpeta `biblioteca/` y se conservan al actualizar.
 
 Los mensajes salen en el idioma activo: `KASAII_LANG` al arrancar y las cabeceras `X-Kasaii-Lang` / `Accept-Language` en cada llamada.

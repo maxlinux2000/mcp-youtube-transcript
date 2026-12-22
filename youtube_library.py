@@ -16,7 +16,7 @@ Ajustes (en el .env del servidor):
     YT_MCP_LIBRARY_DIR        biblioteca  carpeta de vídeos y datos (relativa a la del servidor)
     YT_MCP_RAG_DIR            <IA_DIR>/MCP/rag/inbox  carpeta que vigila el RAG: los .md entran solos
     YT_MCP_LIBRARY_MAX_GB     5         límite de espacio de la biblioteca
-    YT_MCP_LIBRARY_MAX_VIDEOS 40        máximo de vídeos por lista
+    YT_MCP_LIBRARY_MAX_VIDEOS 100       máximo de vídeos por lista
     YT_MCP_SUB_LANGS          es,en,fr,it   subtítulos a guardar
     YT_MCP_AUDIO_LANGS        (= YT_MCP_SUB_LANGS)   audio extra si YouTube lo ofrece; vacío = ninguno
     YT_MCP_COMMENTS           20        comentarios más votados que se guardan (0 = ninguno)
@@ -30,6 +30,7 @@ import re
 import shutil
 import threading
 import time
+import unicodedata
 from datetime import datetime, timezone
 from pathlib import Path
 from urllib.parse import parse_qs, quote, urlparse
@@ -37,7 +38,7 @@ from urllib.parse import parse_qs, quote, urlparse
 S = None          # módulo del servidor (lo fija iniciar)
 RAIZ = DIR_VIDEOS = DIR_RAG = ARCHIVO_DB = DIR_WEB = None
 LIMITE_GB = 5.0
-MAX_VIDEOS = 40
+MAX_VIDEOS = 100
 SUB_LANGS = ["es", "en", "fr", "it"]
 AUDIO_LANGS = list(SUB_LANGS)   # idiomas de audio extra que se guardan si YouTube los ofrece
 COMENTARIOS = 20                # comentarios más votados que se guardan (0 = ninguno)
@@ -53,7 +54,11 @@ _DB_LOCK = threading.RLock()
 _E_LOCK = threading.Lock()
 _CANCELAR = threading.Event()
 _E = {"cola": [], "actual": None, "hilo": None, "titulo": "", "hecho": 0, "total": 0,
-      "pct": 0.0, "errores": [], "aviso": None}
+      "pct": 0.0, "errores": [], "aviso": None, "velocidad": 0.0, "fase": ("", {}),
+      "espera_hasta": 0.0, "preparadas": {}}
+ESPERA_RED_MIN = 15.0     # sin conexión: primer reintento a los 15 s, luego se duplica...
+ESPERA_RED_MAX = 300.0    # ...hasta 5 minutos entre intentos
+MAX_REINTENTOS = 60       # ≈ 5 horas sin red antes de rendirse con ese vídeo
 _ID_VIDEO = re.compile(r"^[\w-]{11}$")
 _ID_LISTA = re.compile(r"^[\w-]{10,64}$")
 _ID_LENGUA = re.compile(r"^[a-z]{2,3}(-[A-Za-z0-9]{2,8})?$")
@@ -66,6 +71,59 @@ def t(clave: str, **datos) -> str:
 
 class Cancelado(Exception):
     pass
+
+
+# Mensajes de «no hay red» (o YouTube nos frena): se espera y se reintenta solo
+_ERRORES_RED = ("urlopen error", "timed out", "timeout", "connection", "temporary failure",
+                "name resolution", "network is unreachable", "getaddrinfo", "remote end closed",
+                "incompleteread", "no route to host", "http error 429", "http error 5",
+                "transporterror", "ssl:", "eof occurred")
+# Los que de verdad significan «sin conexión» (para no confundirlos con una pista inexistente)
+_SIN_RED = ("temporary failure", "name resolution", "network is unreachable", "getaddrinfo",
+            "no route to host")
+
+
+def _es_error_red(ex: BaseException, estricto: bool = False) -> bool:
+    texto = f"{type(ex).__name__} {ex}".lower()
+    return any(m in texto for m in (_SIN_RED if estricto else _ERRORES_RED))
+
+
+def _dormir(segundos: float) -> None:
+    """Espera troceada: la cancelación se nota en menos de un segundo."""
+    fin = time.monotonic() + segundos
+    with _E_LOCK:
+        _E["espera_hasta"] = time.time() + segundos
+    try:
+        while time.monotonic() < fin:
+            if _CANCELAR.is_set():
+                raise Cancelado()
+            time.sleep(min(0.5, max(0.0, fin - time.monotonic())))
+    finally:
+        with _E_LOCK:
+            _E["espera_hasta"] = 0.0
+
+
+def _reintentar(funcion, que: str):
+    """Ejecuta funcion(); si falla por falta de red la repite sola (con pausas crecientes) hasta
+    que vuelva la conexión. Cualquier otro error se propaga tal cual."""
+    espera = ESPERA_RED_MIN
+    for intento in range(1, MAX_REINTENTOS + 1):
+        try:
+            return funcion()
+        except Cancelado:
+            raise
+        except Exception as ex:
+            if intento >= MAX_REINTENTOS or not _es_error_red(ex):
+                raise
+            S._log(f"Sin red en «{que}» ({type(ex).__name__}: {str(ex)[:120]}); "
+                   f"reintento en {int(espera)} s.")
+            _dormir(espera)
+            espera = min(espera * 2, ESPERA_RED_MAX)
+
+
+def _fase(texto: str, **datos) -> None:
+    with _E_LOCK:
+        _E["fase"] = (texto, datos)
 
 
 # ---------- Ajustes y arranque ----------
@@ -84,7 +142,7 @@ def iniciar(servidor) -> None:
     ARCHIVO_DB = RAIZ / "biblioteca.json"
     DIR_WEB = S.DIR_SERVIDOR / "web"
     LIMITE_GB = max(0.1, S._decimal("YT_MCP_LIBRARY_MAX_GB", 5.0))
-    MAX_VIDEOS = max(1, S._entero("YT_MCP_LIBRARY_MAX_VIDEOS", 40))
+    MAX_VIDEOS = max(1, S._entero("YT_MCP_LIBRARY_MAX_VIDEOS", 100))
     langs = [x.strip() for x in os.environ.get("YT_MCP_SUB_LANGS", "").split(",") if x.strip()]
     langs = [x for x in langs if _ID_LENGUA.match(x)][:12]
     if langs:
@@ -114,6 +172,15 @@ def al_arrancar() -> None:
                     pass
         except Exception as e:  # nunca debe tumbar el servidor
             S._log(f"AVISO: no se pudo preparar la biblioteca: {type(e).__name__}: {e}")
+            return
+        try:        # si se cortó la luz o el proceso a medias, sigue donde se quedó
+            pendientes = [p for p in db.get("cola", []) if _ID_LISTA.match(str(p))]
+            if pendientes:
+                S._log(f"Reanudando {len(pendientes)} lista(s) que quedaron a medias.")
+                for pid in pendientes:
+                    _encolar_pid(pid, reanudar=True)
+        except Exception as e:
+            S._log(f"AVISO: no se pudo reanudar la cola: {type(e).__name__}: {e}")
     threading.Thread(target=tarea, daemon=True, name="biblioteca-inicio").start()
 
 
@@ -124,10 +191,11 @@ def _leer() -> dict:
         if isinstance(db, dict):
             db.setdefault("videos", {})
             db.setdefault("listas", {})
+            db.setdefault("cola", [])
             return db
     except (OSError, ValueError):
         pass
-    return {"videos": {}, "listas": {}}
+    return {"videos": {}, "listas": {}, "cola": []}
 
 
 def _guardar(db: dict) -> None:
@@ -251,10 +319,13 @@ def _pistas_deseadas(info: dict) -> dict:
     pista = S.elegir_pista(info)
     if pista:
         url, idioma, origen = pista
-        if origen.startswith("fallback"):
-            res[S._base(idioma)] = (url, "auto")
+        base = S._base(idioma)
+        if base not in SUB_LANGS:       # p. ej. un vídeo en árabe: no se guarda ese idioma
+            pass
+        elif origen.startswith("fallback"):
+            res[base] = (url, "auto")
         else:
-            original = S._base(idioma)
+            original = base
             res[original] = (url, "original")
     for lang in SUB_LANGS:
         if lang in res:
@@ -340,9 +411,12 @@ def _descargar_video(ydl_clase, opts_base: dict, vid: str, lista: str) -> None:
         if _CANCELAR.is_set():
             raise Cancelado()
         if h.get("status") == "downloading":
+            _E["velocidad"] = float(h.get("speed") or 0)
             total = h.get("total_bytes") or h.get("total_bytes_estimate") or 0
-            if total:
+            if total and _E["fase"][0] == "video":      # el audio extra no mueve la barra
                 _E["pct"] = round(100.0 * (h.get("downloaded_bytes") or 0) / total, 1)
+        elif h.get("status") == "finished":
+            _E["velocidad"] = 0.0
 
     url_video_yt = f"https://www.youtube.com/watch?v={vid}"
     opts = dict(opts_base)
@@ -352,8 +426,11 @@ def _descargar_video(ydl_clase, opts_base: dict, vid: str, lista: str) -> None:
         "format": ("18/best[height<=360][ext=mp4]/bv*[height<=360][ext=mp4]+ba[ext=m4a]/"
                    "bv*[height<=360]+ba/b[height<=360]"),
         "merge_output_format": "mp4", "writesubtitles": False})
+    _fase("video")
     with ydl_clase(opts) as ydl:
         info = ydl.extract_info(url_video_yt, download=True)
+        _E["pct"] = 100.0
+        _fase("subs")
         videos = [p for p in d.glob(f"{vid}.*")
                   if p.suffix.lower() in (".mp4", ".webm", ".mkv", ".m4v")]
         if not videos:
@@ -376,6 +453,8 @@ def _descargar_video(ydl_clase, opts_base: dict, vid: str, lista: str) -> None:
                 if tipo == "original":
                     idioma_original = lang
             except Exception as e:
+                if _es_error_red(e, estricto=True):     # sin red de verdad: se reintenta el vídeo
+                    raise
                 # YouTube contesta 429 «too many requests» cuando esa pista no existe: no es un
                 # error de verdad. Se sigue con el siguiente idioma, sin reintentar.
                 S._log(f"Subtítulo {lang} de {vid} no disponible ({str(e)[:120]}); sigo con el siguiente.")
@@ -393,6 +472,7 @@ def _descargar_video(ydl_clase, opts_base: dict, vid: str, lista: str) -> None:
         for lang, (formato, tipo) in _pistas_audio(info).items():
             if _CANCELAR.is_set():
                 raise Cancelado()
+            _fase("audio", idioma=_nombre_idioma(lang))
             try:
                 oa = dict(opts, format=formato, outtmpl=str(d / f"audio-{lang}.%(ext)s"))
                 with ydl_clase(oa) as ya:
@@ -409,10 +489,14 @@ def _descargar_video(ydl_clase, opts_base: dict, vid: str, lista: str) -> None:
             except Cancelado:
                 raise
             except Exception as e:
+                if _es_error_red(e, estricto=True):
+                    raise
                 S._log(f"AVISO: audio {lang} de {vid} no disponible: "
                        f"{type(e).__name__}: {str(e)[:200]}")
             time.sleep(PAUSA_S)
+    _fase("comentarios")
     comentarios = _comentarios(ydl_clase, opts_base, vid)
+    _fase("guardando")
     idioma_audio = (info.get("language") or idioma_original or None)
     datos = {"id": vid, "titulo": (info.get("title") or vid)[:200],
              "descripcion": str(info.get("description") or "")[:8000],
@@ -446,39 +530,83 @@ def _error(codigo: str, vid: str = "", titulo: str = "", **datos) -> None:
         del _E["errores"][:-30]
 
 
-def _procesar_lista(pid: str) -> None:
-    yt_dlp, runtime_js = S._cargar_yt_dlp()
-    base = {"quiet": True, "no_warnings": True, "noprogress": True, "retries": 3, "fragment_retries": 3,
-            "socket_timeout": 30, "sleep_interval": 1}
+# Títulos con los que YouTube marca los vídeos de una lista que ya no se pueden ver
+_NO_DISPONIBLE = re.compile(
+    r"^\[(private video|deleted video|unavailable video|vídeo privado|vídeo eliminado|"
+    r"vídeo no disponible|vidéo privée|vidéo supprimée|vidéo non disponible|video privato|"
+    r"video eliminato|video non disponibile|privates video|gelöschtes video)\]$", re.I)
+
+
+def _entrada_valida(e) -> bool:
+    """Una entrada de la lista que se puede intentar bajar. Ojo: un título que empieza por «[»
+    (p. ej. «[Curso] Intro») es normal; solo se descartan los marcadores de vídeo no disponible."""
+    return bool(e) and bool(_ID_VIDEO.match(str(e.get("id", "")))) \
+        and not _NO_DISPONIBLE.match(str(e.get("title", "")).strip())
+
+
+def _opciones_base(runtime_js) -> dict:
+    base = {"quiet": True, "no_warnings": True, "noprogress": True, "retries": 3,
+            "fragment_retries": 3, "socket_timeout": 30, "sleep_interval": 1}
     if runtime_js:
         base["js_runtimes"] = runtime_js
-    try:
+    return base
+
+
+def _preparar(pid: str):
+    """Lee la lista (rápido, sin descargar nada) y suma sus vídeos al total de la tanda, para que
+    la barra de progreso tenga siempre una referencia fija. Devuelve los datos o None."""
+    yt_dlp, runtime_js = S._cargar_yt_dlp()
+    base = _opciones_base(runtime_js)
+    _fase("lista")
+
+    def leer():
         with yt_dlp.YoutubeDL(dict(base, extract_flat="in_playlist", skip_download=True)) as y:
-            info = y.extract_info(f"https://www.youtube.com/playlist?list={pid}",
-                                  download=False)
-        entradas = [e for e in (info.get("entries") or [])
-                    if e and _ID_VIDEO.match(str(e.get("id", "")))
-                    and not str(e.get("title", "")).startswith("[")]
+            return y.extract_info(f"https://www.youtube.com/playlist?list={pid}", download=False)
+    try:
+        info = _reintentar(leer, "lista")
+        entradas = [e for e in (info.get("entries") or []) if _entrada_valida(e)]
+    except Cancelado:
+        return None
     except Exception as e:
         S._log(f"Lista {pid}: {type(e).__name__}: {str(e)[:300]}")
         _error("lista", exc=e)
-        return
+        return None
     if not entradas:
         _error("lista_vacia")
-        return
-    recortada = len(entradas) > MAX_VIDEOS
-    entradas = entradas[:MAX_VIDEOS]
+        return None
     with _DB_LOCK:
         db = _leer()
+        excluidos = set((db["listas"].get(pid) or {}).get("excluidos", []))
+        entradas = [e for e in entradas if e["id"] not in excluidos]
+        recortada = len(entradas) > MAX_VIDEOS
+        entradas = entradas[:MAX_VIDEOS]
         db["listas"][pid] = {"titulo": (info.get("title") or pid)[:200],
                              "ids": [e["id"] for e in entradas],
+                             "excluidos": sorted(excluidos),
                              "actualizada": datetime.now(timezone.utc).isoformat(timespec="seconds")}
         _guardar(db)
-    pendientes = [e for e in entradas if e["id"] not in _leer()["videos"]]
+        ya = sum(1 for e in entradas if e["id"] in db["videos"])
+    return {"entradas": entradas, "yt_dlp": yt_dlp, "base": base, "ya": ya,
+            "recortada": recortada, "contada": False}
+
+
+def _contar(datos) -> None:
+    """Suma una lista leída al total de la tanda (una sola vez)."""
+    if not datos or datos["contada"]:
+        return
     with _E_LOCK:
-        _E.update(total=len(entradas), hecho=len(entradas) - len(pendientes), aviso=None)
-        if recortada:
+        datos["contada"] = True
+        _E["total"] += len(datos["entradas"])
+        _E["hecho"] += datos["ya"]
+        if datos["recortada"]:
             _E["aviso"] = {"codigo": "recortada", "max": MAX_VIDEOS}
+
+
+def _descargar_lista(pid: str, datos: dict) -> None:
+    yt_dlp, base = datos["yt_dlp"], datos["base"]
+    with _DB_LOCK:
+        presentes = set(_leer()["videos"])
+    pendientes = [e for e in datos["entradas"] if e["id"] not in presentes]
     limite = int(LIMITE_GB * 1024 ** 3)
     for e in pendientes:
         vid, titulo = e["id"], str(e.get("title") or e["id"])
@@ -496,9 +624,9 @@ def _procesar_lista(pid: str) -> None:
         except OSError:
             pass
         with _E_LOCK:
-            _E.update(titulo=titulo, pct=0.0)
+            _E.update(titulo=titulo, pct=0.0, velocidad=0.0)
         try:
-            _descargar_video(yt_dlp.YoutubeDL, base, vid, pid)
+            _reintentar(lambda: _descargar_video(yt_dlp.YoutubeDL, base, vid, pid), vid)
         except Cancelado:
             shutil.rmtree(_carpeta(vid), ignore_errors=True)
             return
@@ -511,59 +639,162 @@ def _procesar_lista(pid: str) -> None:
         time.sleep(PAUSA_S)
 
 
+def _persistir_cola() -> None:
+    """La cola pendiente (incluida la lista en curso) queda en disco: si se corta la luz o se
+    cierra el servidor, al arrancar se retoma sola."""
+    with _E_LOCK:
+        pend = ([_E["actual"]] if _E["actual"] else []) + list(_E["cola"])
+    with _DB_LOCK:
+        db = _leer()
+        if db.get("cola") != pend:
+            db["cola"] = pend
+            _guardar(db)
+
+
 def _trabajador() -> None:
     while True:
         with _E_LOCK:
             if not _E["cola"] or _CANCELAR.is_set():
-                _E.update(actual=None, hilo=None, titulo="", pct=0.0)
-                _E["cola"].clear() if _CANCELAR.is_set() else None
-                return
-            pid = _E["cola"].pop(0)
-            _E.update(actual=pid, hecho=0, total=0, titulo="", pct=0.0)
+                cancelado = _CANCELAR.is_set()
+                if cancelado:
+                    _E["cola"].clear()
+                _E.update(actual=None, hilo=None, titulo="", pct=0.0, velocidad=0.0, hecho=0,
+                          total=0, preparadas={}, fase=("", {}), espera_hasta=0.0)
+                fin = True
+            else:
+                fin = False
+                pid = _E["cola"].pop(0)
+                _E.update(actual=pid, titulo="", pct=0.0, velocidad=0.0)
+        if fin:
+            _persistir_cola()
+            return
         try:
-            _procesar_lista(pid)
+            datos = _E["preparadas"].pop(pid, None) or _preparar(pid)
+            # el resto de la cola se lee ya: así el total es el de toda la tanda, no solo el de esta lista
+            for otra in list(_E["cola"]):
+                if _CANCELAR.is_set():
+                    break
+                if otra not in _E["preparadas"]:
+                    d2 = _preparar(otra)
+                    with _E_LOCK:
+                        if d2:
+                            _E["preparadas"][otra] = d2
+                        elif otra in _E["cola"] and not _CANCELAR.is_set():
+                            _E["cola"].remove(otra)
+            # el total se publica de golpe, con todas las listas leídas: nunca «1 de 7» y luego «1 de 14»
+            for d in [datos, *_E["preparadas"].values()]:
+                _contar(d)
+            if datos and not _CANCELAR.is_set():
+                _descargar_lista(pid, datos)
+        except Cancelado:
+            pass
         except Exception as e:      # el hilo nunca muere en silencio
             S._log(f"Biblioteca: {type(e).__name__}: {e}")
             _error("lista", exc=e)
+        with _E_LOCK:
+            _E["actual"] = None
+        _persistir_cola()
 
 
-def encolar(url: str) -> str:
-    """Añade una lista a la cola. Devuelve 'añadida' o 'repetida'."""
-    pid = id_lista(url)
+def _encolar_pid(pid: str, reanudar: bool = False, limpiar_excluidos: bool = False) -> str:
     with _E_LOCK:
         if pid == _E["actual"] or pid in _E["cola"]:
             return "repetida"
         _CANCELAR.clear()
         _E["cola"].append(pid)
-        _E["errores"].clear() if _E["hilo"] is None else None
+        if _E["hilo"] is None and not reanudar:
+            _E["errores"].clear()
         if _E["hilo"] is None or not _E["hilo"].is_alive():
+            _E.update(hecho=0, total=0, preparadas={}, aviso=None)
             _E["hilo"] = threading.Thread(target=_trabajador, daemon=True, name="biblioteca")
             _E["hilo"].start()
+    if limpiar_excluidos:       # volver a pegar la URL a mano = «quiero todos»
+        with _DB_LOCK:
+            db = _leer()
+            if pid in db["listas"] and db["listas"][pid].get("excluidos"):
+                db["listas"][pid]["excluidos"] = []
+                _guardar(db)
+    _persistir_cola()
     return "añadida"
+
+
+def encolar(url: str) -> str:
+    """Añade una lista a la cola. Devuelve 'añadida' o 'repetida'."""
+    return _encolar_pid(id_lista(url), limpiar_excluidos=True)
+
+
+def refrescar(pid: str) -> str:
+    """Vuelve a leer una lista que ya está en la biblioteca y baja solo los vídeos que faltan."""
+    if not _ID_LISTA.match(str(pid)) or pid not in _leer()["listas"]:
+        raise KeyError(pid)
+    return _encolar_pid(pid)
 
 
 def cancelar() -> None:
     _CANCELAR.set()
+    with _DB_LOCK:          # cancelar también olvida lo pendiente: no se reanuda al reiniciar
+        db = _leer()
+        if db.get("cola"):
+            db["cola"] = []
+            _guardar(db)
+
+
+def _ocupada(pid: str) -> bool:
+    with _E_LOCK:
+        return pid == _E["actual"] or pid in _E["cola"]
+
+
+def _retirar(db: dict, vid: str) -> bool:
+    """Quita un vídeo del registro y del inbox del RAG (si aún no lo recogió). No toca el disco."""
+    previo = db["videos"].pop(vid, None)
+    if previo and previo.get("md"):
+        try:
+            (DIR_RAG / previo["md"]).unlink()
+        except OSError:
+            pass
+    for lista in db["listas"].values():
+        if vid in lista["ids"]:
+            lista["ids"].remove(vid)
+    return previo is not None
 
 
 def quitar(vid: str) -> bool:
     d = _carpeta(vid)
     with _DB_LOCK:
         db = _leer()
-        previo = db["videos"].pop(vid, None)
-        existe = previo is not None
-        if previo and previo.get("md"):      # si el RAG aún no lo recogió, se retira del inbox
-            try:
-                (DIR_RAG / previo["md"]).unlink()
-            except OSError:
-                pass
-        for lista in db["listas"].values():
-            if vid in lista["ids"]:
-                lista["ids"].remove(vid)
+        for lista in db["listas"].values():     # «Actualizar» no lo vuelve a bajar
+            if vid in lista["ids"] and vid not in lista.setdefault("excluidos", []):
+                lista["excluidos"].append(vid)
+        existe = _retirar(db, vid)
         db["listas"] = {k: v for k, v in db["listas"].items() if v["ids"]}
         _guardar(db)
     shutil.rmtree(d, ignore_errors=True)
     return existe
+
+
+def borrar_lista(pid: str, nombre: str) -> int:
+    """Borra por completo una lista: sus vídeos, carpetas y .md. Exige el nombre exacto.
+    Lanza KeyError (no existe), RuntimeError (se está descargando) o ValueError (nombre)."""
+    if not _ID_LISTA.match(str(pid)):
+        raise KeyError(pid)
+    if _ocupada(pid):
+        raise RuntimeError("ocupada")
+    with _DB_LOCK:
+        db = _leer()
+        lista = db["listas"].get(pid)
+        if lista is None:
+            raise KeyError(pid)
+        norm = lambda x: unicodedata.normalize("NFC", str(x)).strip()
+        if norm(nombre) != norm(lista["titulo"]):
+            raise ValueError("nombre")
+        propios = [v for v, d in db["videos"].items() if d.get("lista") == pid]
+        for vid in propios:
+            _retirar(db, vid)
+        db["listas"].pop(pid, None)
+        _guardar(db)
+    for vid in propios:
+        shutil.rmtree(_carpeta(vid), ignore_errors=True)
+    return len(propios)
 
 
 # ---------- Markdown para el RAG ----------
@@ -645,7 +876,9 @@ def _textos_pagina() -> dict:
             "idioma": t("Idioma"), "subtitulos": t("Subtítulos"), "volumen": t("Volumen"),
             "descripcion": t("Descripción"), "comentarios": t("Comentarios"),
             "sin_descripcion": t("Sin descripción."), "sin_comentarios": t("Sin comentarios."),
-            "atajos": t("Atajos: F pantalla completa · ← → ±20 s · espacio pausa · + − velocidad"),
+            "atajos": t("Atajos: F pantalla completa · Esc salir · ← → ±20 s · espacio pausa · + − velocidad"),
+            "pantalla_completa": t("Pantalla completa (F)"), "salir_fs": t("Salir de pantalla completa (Esc)"),
+            "nueva_pestana": t("Abrir en una pestaña nueva (pantalla completa del navegador)"),
             "original": t("original"), "auto": t("traducción automática"),
             "audio": t("audio"), "solo_subs": t("solo subtítulos"),
             "doblaje": t("doblaje automático"), "sin_soporte": t("Tu navegador no puede reproducir este vídeo.")}
@@ -698,6 +931,22 @@ def _texto_error(e: dict) -> str:
     return S.mensaje_de_error(exc) if exc else t("No se pudo descargar este vídeo.")
 
 
+def _formato_velocidad(bps: float) -> str:
+    if not bps or bps < 1:
+        return ""
+    return f"{bps / 1048576:.1f} MB/s" if bps >= 1048576 else f"{bps / 1024:.0f} KB/s"
+
+
+def _texto_fase(codigo: str, datos: dict) -> str:
+    return {"lista": lambda: t("Leyendo la lista"),
+            "video": lambda: t("Descargando vídeo"),
+            "subs": lambda: t("Descargando subtítulos"),
+            "audio": lambda: t("Descargando audio en {idioma}", **datos),
+            "comentarios": lambda: t("Descargando comentarios"),
+            "guardando": lambda: t("Guardando"),
+            }.get(codigo, lambda: "")()
+
+
 def estado(lang: str) -> dict:
     ficha = S._IDIOMA.set(lang)
     try:
@@ -718,14 +967,22 @@ def estado(lang: str) -> dict:
         listas = []
         for pid, lista in db["listas"].items():
             vids = [db["videos"][i] for i in lista["ids"] if i in db["videos"]]
-            listas.append({"id": pid, "titulo": lista["titulo"], "videos": [
+            if not vids:        # una lista sin ningún vídeo guardado no se enseña
+                continue
+            listas.append({"id": pid, "titulo": lista["titulo"],
+                           "ocupada": pid == e["actual"] or pid in cola,
+                           "url": f"https://www.youtube.com/playlist?list={quote(pid)}", "videos": [
                 {"id": v["id"], "titulo": v["titulo"], "duracion": _formato_duracion(v.get("duracion")),
                  "subs": len(v["subs"]), "miniatura": v.get("miniatura", False),
                  "bytes": v.get("bytes", 0)} for v in vids]})
         return {"listas": listas, "uso": uso_bytes(db), "limite": int(LIMITE_GB * 1024 ** 3),
                 "libre": libre, "rag": str(DIR_RAG), "ocupado": e["actual"] is not None,
                 "descarga": {"titulo": e["titulo"], "hecho": e["hecho"], "total": e["total"],
-                             "pct": e["pct"]}, "cola": len(cola), "aviso": aviso,
+                             "pct": e["pct"], "velocidad": _formato_velocidad(e["velocidad"]),
+                             "fase": _texto_fase(*e["fase"]),
+                             "espera": max(0, int(e["espera_hasta"] - time.time() + 0.99))
+                             if e["espera_hasta"] else 0},
+                "cola": len(cola), "aviso": aviso,
                 "errores": [{"titulo": x.get("titulo", ""), "texto": _texto_error(x)}
                             for x in errores]}
     finally:
@@ -780,6 +1037,23 @@ def registrar_rutas(app) -> None:
                     return _json({"error": str(e)}, 400)
                 return _json({"mensaje": t("La lista ya está en la cola.") if r == "repetida"
                               else t("Lista añadida a la cola.")})
+            if accion == "refresh":
+                try:
+                    r = refrescar(str(cuerpo.get("id", "")))
+                except KeyError:
+                    return _json({"error": t("Lista no encontrada.")}, 404)
+                return _json({"mensaje": t("La lista ya está en la cola.") if r == "repetida"
+                              else t("Buscando vídeos nuevos…")})
+            if accion == "remove_list":
+                try:
+                    n = borrar_lista(str(cuerpo.get("id", "")), str(cuerpo.get("nombre", "")))
+                except KeyError:
+                    return _json({"error": t("Lista no encontrada.")}, 404)
+                except RuntimeError:
+                    return _json({"error": t("Esa lista se está descargando. Cancela la descarga primero.")}, 409)
+                except ValueError:
+                    return _json({"error": t("El nombre no coincide.")}, 400)
+                return _json({"mensaje": t("Lista borrada ({n} vídeos).", n=n)})
             if accion == "cancel":
                 cancelar()
                 return _json({"mensaje": t("Cancelando…")})

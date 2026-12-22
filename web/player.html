@@ -15,6 +15,13 @@ body{margin:0;padding:12px;background:var(--bg);color:var(--ink);font:15px/1.45 
 main{max-width:980px;margin:0 auto}
 a{color:var(--ac)}h1{font-size:1.15rem;margin:.6rem 0}h2{font-size:1rem;margin:20px 0 8px}
 video{width:100%;background:#000;border-radius:8px;display:block}
+#stage{position:relative}
+#stage.fs{position:fixed;inset:0;z-index:50;background:#000;display:flex;align-items:center;justify-content:center}
+#stage.fs video{width:100%;height:100%;border-radius:0;object-fit:contain}
+#xfs{position:absolute;top:10px;right:10px;z-index:2;background:rgba(0,0,0,.6);color:#fff;border-color:rgba(255,255,255,.5)}
+body.pfs{overflow:hidden}
+.ic{display:inline-flex;align-items:center;padding:4px 8px;color:var(--ink);text-decoration:none;border:1px solid var(--line);border-radius:6px;background:transparent;cursor:pointer}
+.ic:hover{border-color:var(--ac)}.ic svg{width:18px;height:18px;display:block}
 .bar{display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin:10px 0;padding:8px 10px;background:var(--card);border-radius:8px}
 .grp{display:flex;align-items:center;gap:6px}
 button{font:inherit;color:var(--ink);background:transparent;border:1px solid var(--line);border-radius:6px;padding:3px 10px;cursor:pointer}
@@ -35,13 +42,18 @@ button[aria-pressed=true]{background:var(--ac);color:#fff;border-color:var(--ac)
 <main>
 <a id="back" href="../../"></a>
 <h1 id="title"></h1>
-<video id="v" controls preload="metadata" playsinline></video>
-<audio id="a" preload="auto"></audio>
+<div id="stage">
+  <video id="v" controls preload="metadata" playsinline></video>
+  <audio id="a" preload="auto"></audio>
+  <button id="xfs" type="button" hidden></button>
+</div>
 <div class="bar">
   <div class="grp"><span class="mut" id="lv"></span>
     <button id="slow" type="button" aria-label="−">−</button><span id="rate">1×</span><button id="fast" type="button" aria-label="+">+</button></div>
   <div class="grp" id="flags" role="group"></div>
-  <div class="grp"><button id="cc" type="button" aria-pressed="false">CC</button></div>
+  <div class="grp"><button id="cc" type="button" aria-pressed="false">CC</button>
+    <button id="fs" type="button" class="ic"></button>
+    <a id="nw" class="ic" target="_blank" rel="noopener" hidden></a></div>
   <div class="grp"><span class="mut" id="lvol"></span><input id="vol" type="range" min="0" max="1" step="0.05" value="1"></div>
 </div>
 <p class="mut" id="hint"></p>
@@ -186,14 +198,62 @@ button[aria-pressed=true]{background:var(--ac);color:#fff;border-color:var(--ac)
   $("slow").addEventListener("click", function () { velocidad(-0.25); });
   $("fast").addEventListener("click", function () { velocidad(0.25); });
 
-  // --- teclado: F pantalla completa, ← → ±20 s, espacio, + −
+  // --- pantalla completa. Dentro de un iframe sin allow="fullscreen" (p. ej. el panel de KASAII)
+  // el navegador la prohíbe: entonces el vídeo ocupa todo el iframe («pantalla completa» del
+  // panel) y hay un botón para abrir la página en una pestaña propia.
+  var stage = $("stage"), pseudo = false;
+  var ICONO = {
+    in: "M3 9V3h6M21 9V3h-6M3 15v6h6M21 15v6h-6",
+    out: "M9 3v6H3M15 3v6h6M9 21v-6H3M15 21v-6h6",
+    nw: "M14 4h6v6M20 4l-9 9M18 14v6H4V6h6"
+  };
+  function icono(boton, ruta) {
+    var s = document.createElementNS(NS, "svg"); s.setAttribute("viewBox", "0 0 24 24"); s.setAttribute("aria-hidden", "true");
+    var p = document.createElementNS(NS, "path"); p.setAttribute("d", ruta); p.setAttribute("fill", "none"); p.setAttribute("stroke", "currentColor");
+    p.setAttribute("stroke-width", "2"); p.setAttribute("stroke-linecap", "round"); p.setAttribute("stroke-linejoin", "round"); s.appendChild(p);
+    boton.replaceChildren(s);
+  }
+  function enPantallaCompleta() { return !!document.fullscreenElement || pseudo; }
+  function pintarFS() {
+    var on = enPantallaCompleta();
+    icono($("fs"), on ? ICONO.out : ICONO.in);
+    var tt = on ? TX.salir_fs : TX.pantalla_completa;
+    $("fs").title = tt; $("fs").setAttribute("aria-label", tt);
+    $("xfs").hidden = !pseudo;
+    $("xfs").textContent = "✕ Esc"; $("xfs").title = TX.salir_fs;
+  }
+  function modoIframe(on) {
+    pseudo = on; stage.classList.toggle("fs", on); document.body.classList.toggle("pfs", on); pintarFS();
+  }
+  function entrarFS() {
+    if (document.fullscreenEnabled && v.requestFullscreen) {
+      var r = v.requestFullscreen(); if (r && r.catch) r.catch(function () { modoIframe(true); });
+    } else modoIframe(true);
+  }
+  function salirFS() {
+    if (document.fullscreenElement) document.exitFullscreen();
+    if (pseudo) modoIframe(false);
+  }
+  function alternarFS() { if (enPantallaCompleta()) salirFS(); else entrarFS(); }
+  document.addEventListener("fullscreenchange", pintarFS);
+  $("fs").addEventListener("click", alternarFS);
+  $("xfs").addEventListener("click", salirFS);
+  v.addEventListener("dblclick", alternarFS);
+  if (!document.fullscreenEnabled) {      // sin pantalla completa real: ofrecer una pestaña propia
+    icono($("nw"), ICONO.nw); $("nw").hidden = false; $("nw").href = location.href; $("nw").title = TX.nueva_pestana;
+    $("nw").setAttribute("aria-label", TX.nueva_pestana);
+  }
+  pintarFS();
+
+  // --- teclado: F pantalla completa, Esc salir, ← → ±20 s, espacio, + −
   function saltar(s) { v.currentTime = Math.max(0, Math.min(v.duration || 1e9, v.currentTime + s)); }
   window.addEventListener("keydown", function (e) {
     if (e.ctrlKey || e.metaKey || e.altKey) return;
     var tag = (e.target && e.target.tagName || "").toLowerCase();
     if (tag === "input" || tag === "textarea") return;
     var k = e.key, h = true;
-    if (k === "f" || k === "F") { if (document.fullscreenElement) document.exitFullscreen(); else if (v.requestFullscreen) v.requestFullscreen(); }
+    if (k === "f" || k === "F") alternarFS();
+    else if (k === "Escape") { if (pseudo) salirFS(); else h = false; }
     else if (k === "ArrowRight") saltar(20);
     else if (k === "ArrowLeft") saltar(-20);
     else if (k === " " || k === "k") { if (v.paused) v.play(); else v.pause(); }

@@ -18,7 +18,8 @@ input[type=url]{flex:1;min-width:220px;padding:8px 10px;border:1px solid var(--l
 button{padding:8px 14px;border:0;border-radius:8px;background:var(--ac);color:#fff;cursor:pointer;font:inherit}
 button.s{background:var(--card);color:var(--ink);border:1px solid var(--line)}
 button.d{background:transparent;color:var(--mut);border:1px solid var(--line);padding:4px 10px;font-size:.85em}
-.mut{color:var(--mut);font-size:.9em}.err{color:var(--ac)}.ok{color:var(--ok)}
+.mut{color:var(--mut);font-size:.9em}
+h2 a.pl{color:inherit;text-decoration:none}h2 a.pl:hover{color:var(--ac);text-decoration:underline}.err{color:var(--ac)}.ok{color:var(--ok)}
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:12px}
 .card{background:var(--card);border-radius:10px;overflow:hidden;display:flex;flex-direction:column}
 .card img,.card .ph{width:100%;aspect-ratio:16/9;object-fit:cover;background:#000;display:block}
@@ -29,6 +30,12 @@ button.d{background:transparent;color:var(--mut);border:1px solid var(--line);pa
 .bar i{display:block;height:100%;background:var(--ac)}
 .box{background:var(--card);border-radius:10px;padding:10px 12px;margin-top:12px}
 .row{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.hd{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:18px 0 8px}.hd h2{margin:0;flex:1;min-width:160px}
+.hd button.d:disabled{opacity:.45;cursor:default}
+.conf{border:1px solid var(--ac);margin:0 0 10px}.conf code{display:block;user-select:all;padding:6px 8px;margin:6px 0;background:var(--bg);border-radius:6px;word-break:break-word}
+.conf input{width:100%;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);margin:4px 0 8px}
+.conf .row{justify-content:flex-start}button.x{background:var(--ac)}button.x:disabled{opacity:.45;cursor:default}
+.tit{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 </style>
 </head>
 <body>
@@ -45,7 +52,7 @@ button.d{background:transparent;color:var(--mut);border:1px solid var(--line);pa
 <div id="disk" class="mut"></div>
 <script>
 "use strict";
-let dic = {}, lang = "es", busy = false, timer = null;
+let dic = {}, lang = "es", busy = false, timer = null, lastSig = "", confirma = null, escrito = "";
 const q = new URLSearchParams(location.search);
 const T = (es, d) => { let s = dic[es] || es; for (const k in (d || {})) s = s.split("{" + k + "}").join(d[k]); return s; };
 const el = (tag, props, ...kids) => {
@@ -90,22 +97,58 @@ function draw(s) {
   const job = document.getElementById("job");
   if (s.ocupado) {
     const d = s.descarga;
+    const frac = d.total ? Math.min(1, (d.hecho + d.pct / 100) / d.total) : 0;
+    const det = [d.fase, d.velocidad, d.fase === T("Descargando vídeo") && d.pct ? Math.round(d.pct) + " %" : ""].filter(Boolean).join(" · ");
     job.replaceChildren(el("div", {class: "box"},
       el("div", {class: "row"}, el("strong", {}, T("Descargando")),
         el("button", {class: "s", on: {click: () => act(() => api("api/cancel", {}))}}, T("Cancelar"))),
-      el("div", {class: "mut"}, d.titulo || "…"),
-      el("div", {class: "mut"}, T("{h} de {n} vídeos", {h: d.hecho, n: d.total || "?"}) + (s.cola ? " · " + T("{n} en cola", {n: s.cola}) : "")),
-      el("div", {class: "bar"}, el("i", {style: "width:" + Math.max(2, d.pct) + "%"}))));
+      el("div", {class: "mut"}, d.total ? T("{h} de {n} vídeos", {h: d.hecho, n: d.total}) + (s.cola ? " · " + T("{n} en cola", {n: s.cola}) : "")
+                                        : T("Leyendo la lista")),
+      el("div", {class: "bar"}, el("i", {style: "width:" + Math.max(2, Math.round(frac * 100)) + "%"})),
+      el("div", {class: "tit", title: d.titulo}, d.titulo || "…"),
+      el("div", {class: "mut"}, det),
+      d.espera ? el("div", {class: "err"}, T("Sin conexión. Reintentando en {s} s…", {s: d.espera})) : null));
   } else job.replaceChildren();
   const errs = document.getElementById("errs");
   errs.replaceChildren(...(s.aviso ? [el("p", {class: "mut"}, s.aviso)] : []),
     ...s.errores.map(e => el("p", {class: "err"}, (e.titulo ? e.titulo + ": " : "") + e.texto)));
-  const lib = document.getElementById("lib");
-  if (!s.listas.length) { lib.replaceChildren(el("p", {class: "mut"}, T("Aún no hay vídeos. Añade una lista de reproducción."))); }
-  else lib.replaceChildren(...s.listas.map(l => el("section", {}, el("h2", {}, l.titulo),
-    el("div", {class: "grid"}, l.videos.map(v => card(v))))));
+  const sig = JSON.stringify([s.listas, confirma, lang]);     // no se redibuja lo que no cambió (ni se pierde lo que se escribe)
+  if (sig !== lastSig) {
+    lastSig = sig;
+    const lib = document.getElementById("lib");
+    if (!s.listas.length) { lib.replaceChildren(el("p", {class: "mut"}, T("Aún no hay vídeos. Añade una lista de reproducción."))); }
+    else lib.replaceChildren(...s.listas.map(l => el("section", {}, header(l), l.id === confirma ? confirmar(l) : null,
+      el("div", {class: "grid"}, l.videos.map(v => card(v))))));
+  }
   document.getElementById("disk").textContent =
     T("Espacio usado") + ": " + gb(s.uso) + " / " + gb(s.limite) + " GB · " + T("libre") + ": " + gb(s.libre) + " GB · RAG: " + s.rag;
+}
+function header(l) {
+  return el("div", {class: "hd"},
+    el("h2", {}, el("a", {href: l.url, target: "_blank", rel: "noreferrer noopener", class: "pl"}, l.titulo)),
+    el("button", {class: "d", title: T("Buscar vídeos nuevos en la lista de YouTube y bajar los que falten"), ...(l.ocupada ? {disabled: ""} : {}),
+      on: {click: () => act(() => api("api/refresh", {id: l.id}))}}, "↻ " + T("Actualizar")),
+    el("button", {class: "d", ...(l.ocupada ? {disabled: ""} : {}),
+      on: {click: () => { confirma = l.id; escrito = ""; lastSig = ""; load(); }}}, T("Borrar lista")));
+}
+function confirmar(l) {
+  const inp = el("input", {type: "text", autocomplete: "off", spellcheck: "false", "aria-label": T("Nombre de la lista")});
+  const go = el("button", {class: "x", disabled: "", on: {click: () => {
+    const nombre = inp.value; confirma = null; lastSig = "";
+    act(() => api("api/remove_list", {id: l.id, nombre}));
+  }}}, T("Borrar definitivamente"));
+  const sync = () => { escrito = inp.value; if (inp.value.trim() === l.titulo.trim()) go.removeAttribute("disabled"); else go.setAttribute("disabled", ""); };
+  inp.addEventListener("input", sync);
+  inp.value = escrito; sync();
+  const cp = el("button", {class: "s", on: {click: async () => {
+    try { await navigator.clipboard.writeText(l.titulo); cp.textContent = T("Copiado"); setTimeout(() => { cp.textContent = T("Copiar nombre"); }, 2000); }
+    catch (e) { const r = document.createRange(); r.selectNodeContents(code); const g = getSelection(); g.removeAllRanges(); g.addRange(r); }
+  }}}, T("Copiar nombre"));
+  const code = el("code", {}, l.titulo);
+  return el("div", {class: "box conf"},
+    el("div", {}, T("Vas a borrar esta lista y sus {n} vídeos del disco. No se puede deshacer. Para confirmar, copia y pega aquí su nombre exacto:", {n: l.videos.length})),
+    code, el("div", {class: "row"}, cp), inp,
+    el("div", {class: "row"}, go, el("button", {class: "s", on: {click: () => { confirma = null; lastSig = ""; load(); }}}, T("Cancelar"))));
 }
 function card(v) {
   const href = "videos/" + v.id + "/" + qs();
