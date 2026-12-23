@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "id": "youtube-transcript",
-  "version": "1.2.0",
+  "version": "1.3.1",
   "name": {
     "es": "Transcripción de YouTube",
     "en": "YouTube Transcript",

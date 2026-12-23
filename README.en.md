@@ -22,7 +22,7 @@ The server has no interface of its own: its tools are used from the KASAII chat.
 
 ## Installing from the KASAII store
 
-In KASAII's MCP server store, pick **YouTube Transcript** and press *Install*. KASAII downloads the tagged version (`v1.2.0`) and runs, with no terminal and no administrator password:
+In KASAII's MCP server store, pick **YouTube Transcript** and press *Install*. KASAII downloads the tagged version (`v1.3.1`) and runs, with no terminal and no administrator password:
 
 ```text
 bash install.sh --home <folder> --no-service -y                                     (Linux and macOS)
@@ -98,6 +98,10 @@ None needed: it works right after installing (there is no `setup_url`). Optional
 | `YT_MCP_LIBRARY_MAX_VIDEOS` | `100` | Maximum videos per playlist. |
 | `YT_MCP_SUB_LANGS` | `es,en,fr,it` | Languages of the subtitles that are saved. |
 | `YT_MCP_AUDIO_LANGS` | *(= `YT_MCP_SUB_LANGS`)* | Extra audio languages to save if YouTube offers them. Empty = none. |
+| `YT_MCP_COOKIES` | `auto` | `auto` (uses the cookies of the browser that is open: Chrome, Firefox, Edge, Brave…) or a browser name (`chrome`, `firefox`…). Fewer YouTube blocks and 429 errors, and age-restricted videos work. `0` turns it off; if you do not want them used, just log out of YouTube in the browser. yt-dlp reads them on your machine; they are not stored or logged. |
+| `YT_MCP_BATCH_SIZE` | `5` | Videos in a row before a rest: YouTube throttles or blocks bursts of downloads. |
+| `YT_MCP_BATCH_REST_SECONDS` | `90` | Length of that rest (`0` = no rests). |
+| `YT_MCP_PAUSE_SECONDS` | `2` | Pause between requests to YouTube; lower it (e.g. `0.5`) to go faster, at the risk of more blocks. |
 | `YT_MCP_COMMENTS` | `20` | Top comments to save (`0` = none). |
 
 The port can change between starts; `mcp.json` always holds the real URL (copy it into external clients such as Page Assist). If the server is already running, a second start exits with a clear error.
@@ -128,8 +132,9 @@ On by default (`YT_MCP_LIBRARY=0` turns it off), it adds a web panel that KASAII
 - **Transcript for the RAG**: one `.md` per video (`Playlist - Title (ID).md`) in `~/IA/MCP/rag/inbox`, which the RAG watches and processes by itself. It has a YAML header (`title`, `channel`, `playlist`, `published`, `duration`, `video_url`, `source_url`, `language`) and the text with a `[HH:MM:SS]` mark at the start of each line. `video_url` is the local link `/video/<ID>.mp4`, which accepts `#t=seconds`. The file is written once, when the video is complete, and never rewritten; if the port changes later, the links in `.md` files already delivered are not updated (the server reuses the previous port whenever it is free).
 - Requests to YouTube go **one at a time**, with a 2 s pause between them. When a subtitle or audio track does not exist, YouTube often answers "429 too many requests": it is treated as "not available" and the next one is tried, with no retries.
 - `ffmpeg` is only needed if YouTube does not offer the ready-made 360p format (optional; if missing, that video is skipped with a notice).
-- **List management**: next to each list name there is a **Refresh** button (looks for new videos on YouTube and downloads only the missing ones; a video you removed by hand does not come back) and **Delete list** (removes the list and its videos from disk; to confirm you must copy and paste its exact name).
+- **List management**: next to each list name there is a **Refresh** button (looks for new videos on YouTube and downloads only the missing ones) and **Delete list** (removes the list and its videos from disk; to confirm you must copy and paste its exact name).
 - **Progress and resume**: the bar uses the total number of videos in the batch as its reference and shows the title, the phase and the speed. After a power cut or server restart the pending queue resumes by itself; if the network drops it waits and retries (15 s, then longer, up to 5 min) until it is back. «Cancel» also stops the resuming.
+- **Console**: below the progress bar there is a «Console» expander, closed by default, showing what yt-dlp is doing (last 400 lines, URL signatures removed).
 - **Subtitles only in `YT_MCP_SUB_LANGS`** (default es, en, fr, it): other languages are not saved, even if it is the video's original one.
 - Videos live in the `biblioteca/` folder and are kept on update.
 

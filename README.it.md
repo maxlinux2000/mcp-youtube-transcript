@@ -22,7 +22,7 @@ Il server non ha un'interfaccia propria: i suoi strumenti si usano dalla chat di
 
 ## Installazione dallo store di KASAII
 
-Nello store dei server MCP di KASAII scegli **Trascrizione YouTube** e premi *Installa*. KASAII scarica la versione con tag (`v1.2.0`) ed esegue, senza terminale e senza password di amministratore:
+Nello store dei server MCP di KASAII scegli **Trascrizione YouTube** e premi *Installa*. KASAII scarica la versione con tag (`v1.3.1`) ed esegue, senza terminale e senza password di amministratore:
 
 ```text
 bash install.sh --home <cartella> --no-service -y                                   (Linux e macOS)
@@ -98,6 +98,10 @@ Non serve: funziona subito dopo l'installazione (non c'è `setup_url`). Le impos
 | `YT_MCP_LIBRARY_MAX_VIDEOS` | `100` | Massimo di video per playlist. |
 | `YT_MCP_SUB_LANGS` | `es,en,fr,it` | Lingue dei sottotitoli salvati. |
 | `YT_MCP_AUDIO_LANGS` | *(= `YT_MCP_SUB_LANGS`)* | Lingue audio extra salvate se YouTube le offre. Vuoto = nessuna. |
+| `YT_MCP_COOKIES` | `auto` | `auto` (usa i cookie del browser aperto: Chrome, Firefox, Edge, Brave…) o il nome di un browser (`chrome`, `firefox`…). Meno blocchi ed errori 429 e funzionano i video con limite di età. `0` li disattiva; se non vuoi che vengano usati, basta uscire da YouTube nel browser. yt-dlp li legge sul tuo computer; non vengono salvati né registrati. |
+| `YT_MCP_BATCH_SIZE` | `5` | Video di fila prima di una pausa: YouTube rallenta o blocca i download a raffica. |
+| `YT_MCP_BATCH_REST_SECONDS` | `90` | Durata di quella pausa (`0` = nessuna pausa). |
+| `YT_MCP_PAUSE_SECONDS` | `2` | Pausa tra le richieste a YouTube; abbassala (es. `0.5`) per andare più veloce, con più rischio di blocchi. |
 | `YT_MCP_COMMENTS` | `20` | Commenti più votati salvati (`0` = nessuno). |
 
 La porta può cambiare da un avvio all'altro; `mcp.json` contiene sempre l'URL reale (copialo nei client esterni come Page Assist). Se il server è già in esecuzione, un secondo avvio termina con un errore chiaro.
@@ -128,8 +132,9 @@ Esiste solo se definisci `YT_MCP_LLM_URL`. Divide la trascrizione in blocchi di 
 - **Trascrizione per il RAG**: un `.md` per video (`Playlist - Titolo (ID).md`) in `~/IA/MCP/rag/inbox`, che il RAG sorveglia ed elabora da solo. Ha un'intestazione YAML (`title`, `channel`, `playlist`, `published`, `duration`, `video_url`, `source_url`, `language`) e il testo con un marcatore `[HH:MM:SS]` all'inizio di ogni riga. `video_url` è il link locale `/video/<ID>.mp4`, che accetta `#t=secondi`. Il file viene scritto una sola volta, a video completo, e mai riscritto; se la porta cambia più tardi, i link dei `.md` già consegnati non si aggiornano (il server riutilizza la porta precedente ogni volta che è libera).
 - Le richieste a YouTube vanno **una alla volta**, con una pausa di 2 s tra l'una e l'altra. Quando una traccia di sottotitoli o di audio non esiste, YouTube spesso risponde «429 too many requests»: lo si considera «non disponibile» e si passa alla successiva, senza riprovare.
 - `ffmpeg` serve solo se YouTube non offre il formato 360p già pronto (facoltativo; se manca, quel video viene saltato con un avviso).
-- **Gestione delle liste**: accanto al nome di ogni lista ci sono **Aggiorna** (cerca nuovi video su YouTube e scarica solo quelli mancanti; un video rimosso a mano non torna) ed **Elimina lista** (elimina la lista e i suoi video dal disco; per confermare bisogna copiare e incollare il suo nome esatto).
+- **Gestione delle liste**: accanto al nome di ogni lista ci sono **Aggiorna** (cerca nuovi video su YouTube e scarica solo quelli mancanti) ed **Elimina lista** (elimina la lista e i suoi video dal disco; per confermare bisogna copiare e incollare il suo nome esatto).
 - **Avanzamento e ripresa**: la barra usa come riferimento il totale dei video del gruppo e mostra titolo, fase e velocità. Dopo un'interruzione di corrente o un riavvio la coda in sospeso riprende da sola; se cade la rete, attende e riprova (15 s, poi sempre di più, fino a 5 min). «Annulla» ferma anche la ripresa.
+- **Console**: sotto la barra di avanzamento c'è un riquadro «Console», chiuso di default, che mostra cosa sta facendo yt-dlp (ultime 400 righe, firme degli URL rimosse).
 - **Sottotitoli solo in `YT_MCP_SUB_LANGS`** (predefiniti es, en, fr, it): le altre lingue non vengono salvate, nemmeno quella originale del video.
 - I video stanno nella cartella `biblioteca/` e si conservano negli aggiornamenti.
 

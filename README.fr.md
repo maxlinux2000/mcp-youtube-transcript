@@ -22,7 +22,7 @@ Le serveur n'a pas d'interface propre : ses outils s'utilisent depuis le chat de
 
 ## Installation depuis la boutique KASAII
 
-Dans la boutique de serveurs MCP de KASAII, choisissez **Transcription YouTube** et appuyez sur *Installer*. KASAII télécharge la version étiquetée (`v1.2.0`) et exécute, sans terminal ni mot de passe administrateur :
+Dans la boutique de serveurs MCP de KASAII, choisissez **Transcription YouTube** et appuyez sur *Installer*. KASAII télécharge la version étiquetée (`v1.3.1`) et exécute, sans terminal ni mot de passe administrateur :
 
 ```text
 bash install.sh --home <dossier> --no-service -y                                    (Linux et macOS)
@@ -98,6 +98,10 @@ Aucune n'est nécessaire : il fonctionne dès l'installation (pas de `setup_url`
 | `YT_MCP_LIBRARY_MAX_VIDEOS` | `100` | Maximum de vidéos par liste. |
 | `YT_MCP_SUB_LANGS` | `es,en,fr,it` | Langues des sous-titres enregistrés. |
 | `YT_MCP_AUDIO_LANGS` | *(= `YT_MCP_SUB_LANGS`)* | Langues audio supplémentaires enregistrées si YouTube les propose. Vide = aucune. |
+| `YT_MCP_COOKIES` | `auto` | `auto` (utilise les cookies du navigateur ouvert : Chrome, Firefox, Edge, Brave…) ou un nom de navigateur (`chrome`, `firefox`…). Moins de blocages et d'erreurs 429, et les vidéos soumises à une restriction d'âge fonctionnent. `0` les désactive ; si vous ne voulez pas qu'ils soient utilisés, déconnectez-vous de YouTube dans le navigateur. yt-dlp les lit sur votre machine ; ils ne sont ni enregistrés ni journalisés. |
+| `YT_MCP_BATCH_SIZE` | `5` | Vidéos d'affilée avant une pause : YouTube freine ou bloque les téléchargements en rafale. |
+| `YT_MCP_BATCH_REST_SECONDS` | `90` | Durée de cette pause (`0` = pas de pause). |
+| `YT_MCP_PAUSE_SECONDS` | `2` | Pause entre les requêtes à YouTube ; baissez-la (p. ex. `0.5`) pour aller plus vite, au risque de plus de blocages. |
 | `YT_MCP_COMMENTS` | `20` | Commentaires les plus votés enregistrés (`0` = aucun). |
 
 Le port peut changer d'un démarrage à l'autre ; `mcp.json` contient toujours l'URL réelle (copiez-la dans les clients externes comme Page Assist). Si le serveur tourne déjà, un second démarrage s'arrête avec une erreur claire.
@@ -128,8 +132,9 @@ Activée par défaut (`YT_MCP_LIBRARY=0` la désactive), elle ajoute un panneau 
 - **Transcription pour le RAG** : un `.md` par vidéo (`Liste - Titre (ID).md`) dans `~/IA/MCP/rag/inbox`, que le RAG surveille et traite tout seul. Il comporte un en-tête YAML (`title`, `channel`, `playlist`, `published`, `duration`, `video_url`, `source_url`, `language`) et le texte avec une marque `[HH:MM:SS]` au début de chaque ligne. `video_url` est le lien local `/video/<ID>.mp4`, qui accepte `#t=secondes`. Le fichier est écrit une seule fois, quand la vidéo est complète, et jamais réécrit ; si le port change plus tard, les liens des `.md` déjà livrés ne sont pas mis à jour (le serveur réutilise le port précédent chaque fois qu'il est libre).
 - Les requêtes vers YouTube se font **une à une**, avec 2 s de pause entre elles. Quand une piste de sous-titres ou d'audio n'existe pas, YouTube répond souvent « 429 too many requests » : c'est pris comme « non disponible » et on passe à la suivante, sans réessayer.
 - `ffmpeg` n'est nécessaire que si YouTube n'offre pas le format 360p déjà assemblé (facultatif ; s'il manque, cette vidéo est ignorée avec un avertissement).
-- **Gestion des listes** : à côté du nom de chaque liste, un bouton **Actualiser** (cherche de nouvelles vidéos sur YouTube et ne télécharge que celles qui manquent ; une vidéo retirée à la main ne revient pas) et **Supprimer la liste** (supprime la liste et ses vidéos du disque ; pour confirmer, il faut copier-coller son nom exact).
+- **Gestion des listes** : à côté du nom de chaque liste, un bouton **Actualiser** (cherche de nouvelles vidéos sur YouTube et ne télécharge que celles qui manquent) et **Supprimer la liste** (supprime la liste et ses vidéos du disque ; pour confirmer, il faut copier-coller son nom exact).
 - **Progression et reprise** : la barre prend pour référence le nombre total de vidéos du lot et affiche le titre, l'étape et la vitesse. Après une coupure de courant ou un redémarrage, la file en attente reprend seule ; si le réseau tombe, elle attend et réessaie (15 s, puis de plus en plus, jusqu'à 5 min). « Annuler » arrête aussi la reprise.
+- **Console** : sous la barre de progression, un volet « Console », fermé par défaut, montre ce que fait yt-dlp (400 dernières lignes, signatures d'URL retirées).
 - **Sous-titres uniquement dans `YT_MCP_SUB_LANGS`** (par défaut es, en, fr, it) : les autres langues ne sont pas enregistrées, même si c'est celle de la vidéo.
 - Les vidéos sont dans le dossier `biblioteca/` et sont conservées lors des mises à jour.
 

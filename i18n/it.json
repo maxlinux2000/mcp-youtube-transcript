@@ -104,5 +104,8 @@
   "Copiar nombre": "Copia nome",
   "Copiado": "Copiato",
   "Vas a borrar esta lista y sus {n} vídeos del disco. No se puede deshacer. Para confirmar, copia y pega aquí su nombre exacto:": "Stai per eliminare questa lista e i suoi {n} video dal disco. Non si può annullare. Per confermare, copia e incolla qui il suo nome esatto:",
-  "Sin conexión. Reintentando en {s} s…": "Nessuna connessione. Nuovo tentativo tra {s} s…"
+  "Sin conexión. Reintentando en {s} s…": "Nessuna connessione. Nuovo tentativo tra {s} s…",
+  "Descanso para no saturar a YouTube": "Pausa per non sovraccaricare YouTube",
+  "Sigue en {s} s…": "Riprende tra {s} s…",
+  "Consola": "Console"
 }

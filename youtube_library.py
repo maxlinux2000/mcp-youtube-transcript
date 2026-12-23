@@ -20,14 +20,25 @@ Ajustes (en el .env del servidor):
     YT_MCP_SUB_LANGS          es,en,fr,it   subtítulos a guardar
     YT_MCP_AUDIO_LANGS        (= YT_MCP_SUB_LANGS)   audio extra si YouTube lo ofrece; vacío = ninguno
     YT_MCP_COMMENTS           20        comentarios más votados que se guardan (0 = ninguno)
+    YT_MCP_COOKIES            auto      auto | chrome | firefox | edge | brave | chromium | vivaldi | opera | safari:
+                                        yt-dlp usa las cookies de ese navegador (menos bloqueos y 429).
+                                        auto = el navegador que esté abierto. 0 = no usarlas (o cerrar
+                                        la sesión de YouTube en el navegador).
+    YT_MCP_BATCH_SIZE         5         vídeos seguidos antes de hacer un descanso largo (YouTube frena
+                                        o bloquea las descargas en ráfaga)
+    YT_MCP_BATCH_REST_SECONDS 90        duración de ese descanso
+    YT_MCP_PAUSE_SECONDS      2         pausa entre peticiones a YouTube (mínimo 0)
 """
 import asyncio
+import collections
 import copy
 import html
 import json
 import os
 import re
 import shutil
+import subprocess
+import sys
 import threading
 import time
 import unicodedata
@@ -42,6 +53,8 @@ MAX_VIDEOS = 100
 SUB_LANGS = ["es", "en", "fr", "it"]
 AUDIO_LANGS = list(SUB_LANGS)   # idiomas de audio extra que se guardan si YouTube los ofrece
 COMENTARIOS = 20                # comentarios más votados que se guardan (0 = ninguno)
+LOTE = 5          # vídeos seguidos antes de un descanso largo
+DESCANSO_S = 90.0 # duración de ese descanso
 PAUSA_S = 2.0     # entre peticiones a YouTube (una a la vez), para no saturarlo
 BYTES_POR_SEGUNDO = 62_000      # 360p ≈ 0,5 Mbit/s: solo para estimar
 
@@ -55,7 +68,7 @@ _E_LOCK = threading.Lock()
 _CANCELAR = threading.Event()
 _E = {"cola": [], "actual": None, "hilo": None, "titulo": "", "hecho": 0, "total": 0,
       "pct": 0.0, "errores": [], "aviso": None, "velocidad": 0.0, "fase": ("", {}),
-      "espera_hasta": 0.0, "preparadas": {}}
+      "espera_hasta": 0.0, "espera_motivo": "red", "seguidos": 0, "preparadas": {}}
 ESPERA_RED_MIN = 15.0     # sin conexión: primer reintento a los 15 s, luego se duplica...
 ESPERA_RED_MAX = 300.0    # ...hasta 5 minutos entre intentos
 MAX_REINTENTOS = 60       # ≈ 5 horas sin red antes de rendirse con ese vídeo
@@ -73,10 +86,48 @@ class Cancelado(Exception):
     pass
 
 
+# ---------- Consola: lo que hace yt-dlp, visible en el panel ----------
+_CONSOLA = collections.deque(maxlen=400)
+_CONSOLA_LOCK = threading.Lock()
+_CONSOLA_SEQ = [0]
+_RE_URL_FIRMA = re.compile(r"(https?://[^\s?]+)\?\S+")
+
+
+def _consola(texto: str) -> None:
+    """Guarda una línea en el anillo de la consola (sin firmas de URL, máx. 300 caracteres)."""
+    for linea in str(texto).splitlines():
+        linea = _RE_URL_FIRMA.sub(r"\1?…", linea).strip()
+        if not linea or linea.startswith("[debug]"):
+            continue
+        with _CONSOLA_LOCK:
+            _CONSOLA_SEQ[0] += 1
+            _CONSOLA.append((_CONSOLA_SEQ[0], time.strftime("%H:%M:%S"), linea[:300]))
+
+
+def _log(texto: str) -> None:
+    S._log(texto)
+    _consola(texto)
+
+
+class _LogYtdlp:
+    """Logger que se le pasa a yt-dlp: sus mensajes van a la consola del panel."""
+    def debug(self, m): _consola(m)
+    def info(self, m): _consola(m)
+    def warning(self, m): _consola("AVISO: " + str(m))
+    def error(self, m): _consola("ERROR: " + str(m).removeprefix("ERROR: "))
+
+
+def consola(desde: int = 0) -> dict:
+    with _CONSOLA_LOCK:
+        lineas = [f"{h} {m}" for n, h, m in _CONSOLA if n > desde]
+        return {"seq": _CONSOLA_SEQ[0], "lineas": lineas[-400:]}
+
+
 # Mensajes de «no hay red» (o YouTube nos frena): se espera y se reintenta solo
 _ERRORES_RED = ("urlopen error", "timed out", "timeout", "connection", "temporary failure",
                 "name resolution", "network is unreachable", "getaddrinfo", "remote end closed",
-                "incompleteread", "no route to host", "http error 429", "http error 5",
+                "incompleteread", "no route to host", "http error 429", "http error 5", "not a bot",
+                "too many requests", "rate-limit", "rate limit",
                 "transporterror", "ssl:", "eof occurred")
 # Los que de verdad significan «sin conexión» (para no confundirlos con una pista inexistente)
 _SIN_RED = ("temporary failure", "name resolution", "network is unreachable", "getaddrinfo",
@@ -88,11 +139,12 @@ def _es_error_red(ex: BaseException, estricto: bool = False) -> bool:
     return any(m in texto for m in (_SIN_RED if estricto else _ERRORES_RED))
 
 
-def _dormir(segundos: float) -> None:
+def _dormir(segundos: float, motivo: str = "red") -> None:
     """Espera troceada: la cancelación se nota en menos de un segundo."""
     fin = time.monotonic() + segundos
     with _E_LOCK:
         _E["espera_hasta"] = time.time() + segundos
+        _E["espera_motivo"] = motivo
     try:
         while time.monotonic() < fin:
             if _CANCELAR.is_set():
@@ -115,7 +167,7 @@ def _reintentar(funcion, que: str):
         except Exception as ex:
             if intento >= MAX_REINTENTOS or not _es_error_red(ex):
                 raise
-            S._log(f"Sin red en «{que}» ({type(ex).__name__}: {str(ex)[:120]}); "
+            _log(f"Sin red en «{que}» ({type(ex).__name__}: {str(ex)[:120]}); "
                    f"reintento en {int(espera)} s.")
             _dormir(espera)
             espera = min(espera * 2, ESPERA_RED_MAX)
@@ -129,7 +181,7 @@ def _fase(texto: str, **datos) -> None:
 # ---------- Ajustes y arranque ----------
 def iniciar(servidor) -> None:
     global S, RAIZ, DIR_VIDEOS, DIR_RAG, ARCHIVO_DB, DIR_WEB, LIMITE_GB, MAX_VIDEOS, SUB_LANGS
-    global AUDIO_LANGS, COMENTARIOS
+    global AUDIO_LANGS, COMENTARIOS, PAUSA_S, LOTE, DESCANSO_S
     S = servidor
     raiz = Path(os.environ.get("YT_MCP_LIBRARY_DIR") or "biblioteca").expanduser()
     RAIZ = raiz if raiz.is_absolute() else S.DIR_SERVIDOR / raiz
@@ -151,6 +203,9 @@ def iniciar(servidor) -> None:
     AUDIO_LANGS = (list(SUB_LANGS) if audio is None else
                    [x.strip() for x in audio.split(",") if _ID_LENGUA.match(x.strip())][:12])
     COMENTARIOS = max(0, min(100, S._entero("YT_MCP_COMMENTS", 20)))
+    PAUSA_S = max(0.0, min(30.0, S._decimal("YT_MCP_PAUSE_SECONDS", 2.0)))
+    LOTE = max(1, S._entero("YT_MCP_BATCH_SIZE", 5))
+    DESCANSO_S = max(0.0, min(900.0, S._decimal("YT_MCP_BATCH_REST_SECONDS", 90.0)))
     DIR_VIDEOS.mkdir(parents=True, exist_ok=True)   # el inbox del RAG se crea al escribir el primer .md
 
 
@@ -171,16 +226,16 @@ def al_arrancar() -> None:
                 except (OSError, ValueError):
                     pass
         except Exception as e:  # nunca debe tumbar el servidor
-            S._log(f"AVISO: no se pudo preparar la biblioteca: {type(e).__name__}: {e}")
+            _log(f"AVISO: no se pudo preparar la biblioteca: {type(e).__name__}: {e}")
             return
         try:        # si se cortó la luz o el proceso a medias, sigue donde se quedó
             pendientes = [p for p in db.get("cola", []) if _ID_LISTA.match(str(p))]
             if pendientes:
-                S._log(f"Reanudando {len(pendientes)} lista(s) que quedaron a medias.")
+                _log(f"Reanudando {len(pendientes)} lista(s) que quedaron a medias.")
                 for pid in pendientes:
                     _encolar_pid(pid, reanudar=True)
         except Exception as e:
-            S._log(f"AVISO: no se pudo reanudar la cola: {type(e).__name__}: {e}")
+            _log(f"AVISO: no se pudo reanudar la cola: {type(e).__name__}: {e}")
     threading.Thread(target=tarea, daemon=True, name="biblioteca-inicio").start()
 
 
@@ -396,7 +451,7 @@ def _comentarios(ydl_clase, base: dict, vid: str) -> list:
                            "cuando": str(c.get("_time_text") or "")[:40]})
         return salida
     except Exception as e:
-        S._log(f"AVISO: sin comentarios de {vid}: {type(e).__name__}: {str(e)[:150]}")
+        _log(f"AVISO: sin comentarios de {vid}: {type(e).__name__}: {str(e)[:150]}")
         return []
 
 
@@ -457,7 +512,7 @@ def _descargar_video(ydl_clase, opts_base: dict, vid: str, lista: str) -> None:
                     raise
                 # YouTube contesta 429 «too many requests» cuando esa pista no existe: no es un
                 # error de verdad. Se sigue con el siguiente idioma, sin reintentar.
-                S._log(f"Subtítulo {lang} de {vid} no disponible ({str(e)[:120]}); sigo con el siguiente.")
+                _log(f"Subtítulo {lang} de {vid} no disponible ({str(e)[:120]}); sigo con el siguiente.")
             time.sleep(PAUSA_S)
         # Texto del RAG: el original; si no hay, el inglés o el primero que haya
         idioma_texto = idioma_original or ("en" if "en" in limpios else next(iter(limpios), None))
@@ -491,7 +546,7 @@ def _descargar_video(ydl_clase, opts_base: dict, vid: str, lista: str) -> None:
             except Exception as e:
                 if _es_error_red(e, estricto=True):
                     raise
-                S._log(f"AVISO: audio {lang} de {vid} no disponible: "
+                _log(f"AVISO: audio {lang} de {vid} no disponible: "
                        f"{type(e).__name__}: {str(e)[:200]}")
             time.sleep(PAUSA_S)
     _fase("comentarios")
@@ -544,11 +599,84 @@ def _entrada_valida(e) -> bool:
         and not _NO_DISPONIBLE.match(str(e.get("title", "")).strip())
 
 
-def _opciones_base(runtime_js) -> dict:
-    base = {"quiet": True, "no_warnings": True, "noprogress": True, "retries": 3,
-            "fragment_retries": 3, "socket_timeout": 30, "sleep_interval": 1}
+# ---------- Cookies del navegador (opcional) ----------
+_NAVEGADORES = ("chrome", "firefox", "edge", "brave", "chromium", "vivaldi", "opera", "safari")
+# fragmentos de nombre de proceso -> nombre que entiende yt-dlp (el orden es la prioridad)
+_PROCESOS = (("firefox", "firefox"), ("msedge", "edge"), ("microsoft-edge", "edge"),
+             ("brave", "brave"), ("vivaldi", "vivaldi"), ("opera", "opera"),
+             ("chromium", "chromium"), ("google chrome", "chrome"), ("google-chrome", "chrome"),
+             ("chrome", "chrome"), ("safari", "safari"))
+_COOKIES = {"hasta": 0.0, "valor": None}
+
+
+def _procesos_en_marcha() -> list:
+    nombres = []
+    try:
+        if sys.platform.startswith("linux"):
+            for d in Path("/proc").iterdir():
+                if d.name.isdigit():
+                    try:
+                        nombres.append((d / "comm").read_text().strip().lower())
+                    except OSError:
+                        pass
+        elif sys.platform == "darwin":
+            r = subprocess.run(["ps", "-axo", "comm="], capture_output=True, text=True, timeout=10)
+            nombres = [Path(x).name.lower() for x in r.stdout.splitlines()]
+        elif sys.platform.startswith("win"):
+            r = subprocess.run(["tasklist", "/fo", "csv", "/nh"], capture_output=True, text=True,
+                               timeout=15)
+            nombres = [x.split('","')[0].strip('"').lower().removesuffix(".exe")
+                       for x in r.stdout.splitlines() if x]
+    except Exception:
+        pass
+    return nombres
+
+
+def navegador_abierto() -> str | None:
+    """El navegador que está en marcha ahora, con el nombre que usa yt-dlp (o None)."""
+    nombres = _procesos_en_marcha()
+    for fragmento, nombre in _PROCESOS:
+        if any(fragmento in n for n in nombres):
+            return nombre
+    return None
+
+
+def _cookies_navegador(yt_dlp):
+    """Valor para la opción cookiesfrombrowser de yt-dlp, o None si no se pidieron o no se pueden
+    leer (entonces se sigue sin cookies). Las cookies solo las lee yt-dlp en esta máquina: no se
+    guardan, no se registran y no se envían a nadie más que a YouTube."""
+    ajuste = (os.environ.get("YT_MCP_COOKIES") or "auto").strip().lower()   # por defecto: auto
+    if ajuste in ("0", "no", "off", "false", "none"):
+        return None
+    if time.time() < _COOKIES["hasta"]:
+        return _COOKIES["valor"]
+    nav = navegador_abierto() if ajuste in ("auto", "1", "yes", "true", "on") else ajuste
+    valor = None
+    if nav in _NAVEGADORES:
+        try:
+            from yt_dlp.cookies import extract_cookies_from_browser
+            extract_cookies_from_browser(nav)          # solo para comprobar que se pueden leer
+            valor = (nav,)
+            _log(f"Usando las cookies de {nav}.")
+        except Exception as e:
+            _log(f"AVISO: no se pudieron leer las cookies de {nav} ({type(e).__name__}: "
+                   f"{str(e)[:150]}); sigo sin cookies. Prueba a cerrar el navegador o a elegir otro.")
+    elif ajuste not in ("auto", "1", "yes", "true", "on"):
+        _log(f"AVISO: YT_MCP_COOKIES={ajuste!r} no es un navegador conocido: {', '.join(_NAVEGADORES)}.")
+    else:
+        _log("AVISO: YT_MCP_COOKIES=auto, pero no se detecta ningún navegador abierto; sigo sin cookies.")
+    _COOKIES.update(hasta=time.time() + 600, valor=valor)
+    return valor
+
+
+def _opciones_base(runtime_js, yt_dlp=None) -> dict:
+    base = {"quiet": True, "no_warnings": True, "noprogress": True, "logger": _LogYtdlp(), "retries": 3,
+            "fragment_retries": 3, "socket_timeout": 30, "sleep_interval": min(1, PAUSA_S)}
     if runtime_js:
         base["js_runtimes"] = runtime_js
+    cookies = _cookies_navegador(yt_dlp) if yt_dlp else None
+    if cookies:
+        base["cookiesfrombrowser"] = cookies
     return base
 
 
@@ -556,8 +684,9 @@ def _preparar(pid: str):
     """Lee la lista (rápido, sin descargar nada) y suma sus vídeos al total de la tanda, para que
     la barra de progreso tenga siempre una referencia fija. Devuelve los datos o None."""
     yt_dlp, runtime_js = S._cargar_yt_dlp()
-    base = _opciones_base(runtime_js)
+    base = _opciones_base(runtime_js, yt_dlp)
     _fase("lista")
+    _consola(f"── Leyendo la lista {pid}")
 
     def leer():
         with yt_dlp.YoutubeDL(dict(base, extract_flat="in_playlist", skip_download=True)) as y:
@@ -568,7 +697,7 @@ def _preparar(pid: str):
     except Cancelado:
         return None
     except Exception as e:
-        S._log(f"Lista {pid}: {type(e).__name__}: {str(e)[:300]}")
+        _log(f"Lista {pid}: {type(e).__name__}: {str(e)[:300]}")
         _error("lista", exc=e)
         return None
     if not entradas:
@@ -576,16 +705,14 @@ def _preparar(pid: str):
         return None
     with _DB_LOCK:
         db = _leer()
-        excluidos = set((db["listas"].get(pid) or {}).get("excluidos", []))
-        entradas = [e for e in entradas if e["id"] not in excluidos]
         recortada = len(entradas) > MAX_VIDEOS
         entradas = entradas[:MAX_VIDEOS]
         db["listas"][pid] = {"titulo": (info.get("title") or pid)[:200],
                              "ids": [e["id"] for e in entradas],
-                             "excluidos": sorted(excluidos),
                              "actualizada": datetime.now(timezone.utc).isoformat(timespec="seconds")}
         _guardar(db)
         ya = sum(1 for e in entradas if e["id"] in db["videos"])
+    _consola(f"── Lista «{db['listas'][pid]['titulo']}»: {len(entradas)} vídeos ({ya} ya guardados)")
     return {"entradas": entradas, "yt_dlp": yt_dlp, "base": base, "ya": ya,
             "recortada": recortada, "contada": False}
 
@@ -612,6 +739,15 @@ def _descargar_lista(pid: str, datos: dict) -> None:
         vid, titulo = e["id"], str(e.get("title") or e["id"])
         if _CANCELAR.is_set():
             return
+        with _E_LOCK:
+            hechos = _E["seguidos"]
+        if hechos and hechos % LOTE == 0 and DESCANSO_S > 0:
+            # YouTube frena (o bloquea) las descargas en ráfaga: cada LOTE vídeos se descansa un rato
+            with _E_LOCK:
+                _E.update(titulo="", pct=0.0, velocidad=0.0)
+            _fase("descanso")
+            _consola(f"── Descanso de {int(DESCANSO_S)} s tras {hechos} vídeos seguidos (YouTube frena las ráfagas)")
+            _dormir(DESCANSO_S, "descanso")
         estimado = int(float(e.get("duration") or 0) * BYTES_POR_SEGUNDO)
         if uso_bytes() + estimado > limite:
             _error("limite", vid, titulo, usado=round(uso_bytes() / 1024 ** 3, 2),
@@ -625,17 +761,19 @@ def _descargar_lista(pid: str, datos: dict) -> None:
             pass
         with _E_LOCK:
             _E.update(titulo=titulo, pct=0.0, velocidad=0.0)
+        _consola(f"── Vídeo {vid}: {titulo}")
         try:
             _reintentar(lambda: _descargar_video(yt_dlp.YoutubeDL, base, vid, pid), vid)
         except Cancelado:
             shutil.rmtree(_carpeta(vid), ignore_errors=True)
             return
         except Exception as ex:
-            S._log(f"Vídeo {vid}: {type(ex).__name__}: {str(ex)[:300]}")
+            _log(f"Vídeo {vid}: {type(ex).__name__}: {str(ex)[:300]}")
             shutil.rmtree(_carpeta(vid), ignore_errors=True)
             _error("ffmpeg" if "ffmpeg" in str(ex).lower() else "video", vid, titulo, exc=ex)
         with _E_LOCK:
             _E["hecho"] += 1
+            _E["seguidos"] += 1
         time.sleep(PAUSA_S)
 
 
@@ -659,7 +797,7 @@ def _trabajador() -> None:
                 if cancelado:
                     _E["cola"].clear()
                 _E.update(actual=None, hilo=None, titulo="", pct=0.0, velocidad=0.0, hecho=0,
-                          total=0, preparadas={}, fase=("", {}), espera_hasta=0.0)
+                          total=0, preparadas={}, fase=("", {}), espera_hasta=0.0, seguidos=0)
                 fin = True
             else:
                 fin = False
@@ -689,14 +827,14 @@ def _trabajador() -> None:
         except Cancelado:
             pass
         except Exception as e:      # el hilo nunca muere en silencio
-            S._log(f"Biblioteca: {type(e).__name__}: {e}")
+            _log(f"Biblioteca: {type(e).__name__}: {e}")
             _error("lista", exc=e)
         with _E_LOCK:
             _E["actual"] = None
         _persistir_cola()
 
 
-def _encolar_pid(pid: str, reanudar: bool = False, limpiar_excluidos: bool = False) -> str:
+def _encolar_pid(pid: str, reanudar: bool = False) -> str:
     with _E_LOCK:
         if pid == _E["actual"] or pid in _E["cola"]:
             return "repetida"
@@ -708,19 +846,13 @@ def _encolar_pid(pid: str, reanudar: bool = False, limpiar_excluidos: bool = Fal
             _E.update(hecho=0, total=0, preparadas={}, aviso=None)
             _E["hilo"] = threading.Thread(target=_trabajador, daemon=True, name="biblioteca")
             _E["hilo"].start()
-    if limpiar_excluidos:       # volver a pegar la URL a mano = «quiero todos»
-        with _DB_LOCK:
-            db = _leer()
-            if pid in db["listas"] and db["listas"][pid].get("excluidos"):
-                db["listas"][pid]["excluidos"] = []
-                _guardar(db)
     _persistir_cola()
     return "añadida"
 
 
 def encolar(url: str) -> str:
     """Añade una lista a la cola. Devuelve 'añadida' o 'repetida'."""
-    return _encolar_pid(id_lista(url), limpiar_excluidos=True)
+    return _encolar_pid(id_lista(url))
 
 
 def refrescar(pid: str) -> str:
@@ -762,9 +894,6 @@ def quitar(vid: str) -> bool:
     d = _carpeta(vid)
     with _DB_LOCK:
         db = _leer()
-        for lista in db["listas"].values():     # «Actualizar» no lo vuelve a bajar
-            if vid in lista["ids"] and vid not in lista.setdefault("excluidos", []):
-                lista["excluidos"].append(vid)
         existe = _retirar(db, vid)
         db["listas"] = {k: v for k, v in db["listas"].items() if v["ids"]}
         _guardar(db)
@@ -944,6 +1073,7 @@ def _texto_fase(codigo: str, datos: dict) -> str:
             "audio": lambda: t("Descargando audio en {idioma}", **datos),
             "comentarios": lambda: t("Descargando comentarios"),
             "guardando": lambda: t("Guardando"),
+            "descanso": lambda: t("Descanso para no saturar a YouTube"),
             }.get(codigo, lambda: "")()
 
 
@@ -981,8 +1111,8 @@ def estado(lang: str) -> dict:
                              "pct": e["pct"], "velocidad": _formato_velocidad(e["velocidad"]),
                              "fase": _texto_fase(*e["fase"]),
                              "espera": max(0, int(e["espera_hasta"] - time.time() + 0.99))
-                             if e["espera_hasta"] else 0},
-                "cola": len(cola), "aviso": aviso,
+                             if e["espera_hasta"] else 0, "motivo": e["espera_motivo"]},
+                "cola": len(cola), "aviso": aviso, "log_n": _CONSOLA_SEQ[0],
                 "errores": [{"titulo": x.get("titulo", ""), "texto": _texto_error(x)}
                             for x in errores]}
     finally:
@@ -1018,6 +1148,13 @@ def registrar_rutas(app) -> None:
     async def api_estado(request):
         lang, _ = _consulta(request)
         return _json(await asyncio.to_thread(estado, lang))
+
+    async def api_consola(request):
+        try:
+            desde = int(request.query_params.get("desde", "0"))
+        except ValueError:
+            desde = 0
+        return _json(consola(desde))
 
     async def api_accion(request):
         lang, _ = _consulta(request)
@@ -1127,6 +1264,7 @@ def registrar_rutas(app) -> None:
     app.add_route("/", panel, methods=["GET"])
     app.add_route("/api/i18n/{lang}", api_i18n, methods=["GET"])
     app.add_route("/api/state", api_estado, methods=["GET"])
+    app.add_route("/api/console", api_consola, methods=["GET"])
     app.add_route("/api/{accion}", api_accion, methods=["POST"])
     app.add_route("/videos/{vid}.html", pagina_antigua, methods=["GET"])
     app.add_route("/videos/{vid}/", carpeta_video, methods=["GET"])

@@ -35,6 +35,8 @@ h2 a.pl{color:inherit;text-decoration:none}h2 a.pl:hover{color:var(--ac);text-de
 .conf{border:1px solid var(--ac);margin:0 0 10px}.conf code{display:block;user-select:all;padding:6px 8px;margin:6px 0;background:var(--bg);border-radius:6px;word-break:break-word}
 .conf input{width:100%;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);margin:4px 0 8px}
 .conf .row{justify-content:flex-start}button.x{background:var(--ac)}button.x:disabled{opacity:.45;cursor:default}
+#con{margin:8px 0}#con summary{cursor:pointer;color:var(--mut);font-size:13px}
+#conpre{margin:6px 0 0;padding:8px 10px;background:#111;color:#d6d6d6;border-radius:8px;font:12px/1.45 ui-monospace,Menlo,Consolas,monospace;max-height:260px;overflow:auto;white-space:pre-wrap;word-break:break-all}
 .tit{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 </style>
 </head>
@@ -47,6 +49,7 @@ h2 a.pl{color:inherit;text-decoration:none}h2 a.pl:hover{color:var(--ac);text-de
 <p class="mut" data-t="Solo para uso personal. Respeta los derechos de autor.">Solo para uso personal. Respeta los derechos de autor.</p>
 <div id="msg" role="status"></div>
 <div id="job"></div>
+<details id="con" hidden><summary data-t="Consola">Consola</summary><pre id="conpre" tabindex="0"></pre></details>
 <div id="errs"></div>
 <div id="lib"></div>
 <div id="disk" class="mut"></div>
@@ -86,13 +89,31 @@ async function api(path, body) {
 }
 function say(text, cls) { const m = document.getElementById("msg"); m.replaceChildren(text ? el("p", {class: cls || "mut"}, text) : ""); }
 
+let conSeq = 0, conLineas = [];
+async function consola(s) {
+  const con = document.getElementById("con");
+  con.hidden = !(s.ocupado || s.log_n);
+  if (!con.open || con.hidden) return;
+  try {
+    const j = await api("api/console?desde=" + conSeq);
+    conSeq = j.seq;
+    if (!j.lineas.length) return;
+    conLineas = conLineas.concat(j.lineas).slice(-400);
+    const pre = document.getElementById("conpre");
+    const abajo = pre.scrollHeight - pre.scrollTop - pre.clientHeight < 30;
+    pre.textContent = conLineas.join("\n");
+    if (abajo) pre.scrollTop = pre.scrollHeight;
+  } catch (e) { /* la consola es accesoria */ }
+}
 async function load() {
   let s;
   try { s = await api("api/state"); } catch (e) { say(e.message, "err"); return; }
   draw(s);
+  consola(s);
   clearTimeout(timer);
   if (s.ocupado || s.cola) timer = setTimeout(load, 2000);
 }
+document.getElementById("con").addEventListener("toggle", () => { conSeq = 0; conLineas = []; load(); });
 function draw(s) {
   const job = document.getElementById("job");
   if (s.ocupado) {
@@ -107,7 +128,8 @@ function draw(s) {
       el("div", {class: "bar"}, el("i", {style: "width:" + Math.max(2, Math.round(frac * 100)) + "%"})),
       el("div", {class: "tit", title: d.titulo}, d.titulo || "…"),
       el("div", {class: "mut"}, det),
-      d.espera ? el("div", {class: "err"}, T("Sin conexión. Reintentando en {s} s…", {s: d.espera})) : null));
+      d.espera ? el("div", {class: d.motivo === "descanso" ? "mut" : "err"},
+        d.motivo === "descanso" ? T("Sigue en {s} s…", {s: d.espera}) : T("Sin conexión. Reintentando en {s} s…", {s: d.espera})) : null));
   } else job.replaceChildren();
   const errs = document.getElementById("errs");
   errs.replaceChildren(...(s.aviso ? [el("p", {class: "mut"}, s.aviso)] : []),
