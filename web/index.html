@@ -67,12 +67,12 @@ const el = (tag, props, ...kids) => {
   for (const c of kids.flat()) if (c != null) n.append(c.nodeType ? c : document.createTextNode(String(c)));
   return n;
 };
-const gb = b => (b / 1073741824).toFixed(b < 1e10 ? 2 : 1);
+const gb = b => { const d = b < 1e10 ? 2 : 1; try { return (b / 1073741824).toLocaleString(lang, {minimumFractionDigits: d, maximumFractionDigits: d}); } catch (e) { return (b / 1073741824).toFixed(d); } };
 const qs = () => "?embed=kasaii&lang=" + lang + (document.documentElement.dataset.theme ? "&theme=" + document.documentElement.dataset.theme : "");
 
 function setTheme(t) { if (t === "dark" || t === "light") document.documentElement.dataset.theme = t; }
 async function setLang(l) {
-  if (!["es", "en", "fr", "it"].includes(l)) l = "en";
+  if (!["es", "en", "fr", "it", "de"].includes(l)) l = "en";
   lang = l; document.documentElement.lang = l;
   try { dic = await (await fetch("api/i18n/" + l)).json(); } catch (e) { dic = {}; }
   document.querySelectorAll("[data-t]").forEach(n => { n.textContent = T(n.dataset.t); });

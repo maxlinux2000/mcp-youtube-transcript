@@ -5,7 +5,7 @@
 # Installer for the youtube-transcript MCP server on Linux (usually run through install.sh).
 # Leaves the server ready in  $IA_DIR/MCP/youtube-transcript  (default ~/IA/MCP/...)
 # for KASAII to start. It does NOT start it and creates NO service by default.
-# Messages are in $KASAII_LANG (es, en, fr, it; English by default): see i18n/installer.*.txt
+# Messages are in $KASAII_LANG (es, en, fr, it, de; English by default): see i18n/installer.*.txt
 #
 #   --home FOLDER   destination folder (what KASAII passes as {target})
 #   --service       also create a systemd user service (use without KASAII)
@@ -28,7 +28,7 @@ MARCA_SERVICIO="install-linux.sh --service"   # distingue nuestra unidad de las 
 
 # ---------- Mensajes en el idioma de KASAII (i18n/installer.<idioma>.txt) ----------
 LANG_K="${KASAII_LANG:-en}"; LANG_K="${LANG_K%%[-_]*}"
-case "$LANG_K" in es|en|fr|it) ;; *) LANG_K="en" ;; esac
+case "$LANG_K" in es|en|fr|it|de) ;; *) LANG_K="en" ;; esac
 msg() {
   local clave="$1" fila="" l; shift
   for l in "$LANG_K" en es; do
@@ -227,8 +227,8 @@ if [[ ! -f "$DIR_INSTALL/mcp.json" ]]; then
   cat > "$DIR_INSTALL/mcp.json" <<JSON
 {
   "name": "youtube-transcript",
-  "display_name": {"es": "Transcripción de YouTube", "en": "YouTube Transcript", "fr": "Transcription YouTube", "it": "Trascrizione YouTube"},
-  "description": {"es": "Transcripción original de videos de YouTube, sin marcas de tiempo ni traducciones", "en": "Original transcript of YouTube videos, without timestamps or translations", "fr": "Transcription originale des vidéos YouTube, sans horodatage ni traduction", "it": "Trascrizione originale dei video di YouTube, senza marcatori temporali né traduzioni"},
+  "display_name": {"es": "Vídeos", "en": "Videos", "fr": "Vidéos", "it": "Video", "de": "Videos"},
+  "description": {"es": "Transcripción original de videos de YouTube, sin marcas de tiempo ni traducciones", "en": "Original transcript of YouTube videos, without timestamps or translations", "fr": "Transcription originale des vidéos YouTube, sans horodatage ni traduction", "it": "Trascrizione originale dei video di YouTube, senza marcatori temporali né traduzioni", "de": "Originaltranskript von YouTube-Videos, ohne Zeitmarken und ohne Übersetzungen"},
   "icon": "📝",
   "url": "http://${HOST_CFG:-127.0.0.1}:${PORT_CFG:-10005}/mcp",
   "transport": "streamable-http",

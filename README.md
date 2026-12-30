@@ -1,4 +1,4 @@
-🇪🇸 [Español](README.md) · 🇬🇧 [English](README.en.md) · 🇫🇷 [Français](README.fr.md) · 🇮🇹 [Italiano](README.it.md)
+🇪🇸 [Español](README.md) · 🇬🇧 [English](README.en.md) · 🇫🇷 [Français](README.fr.md) · 🇮🇹 [Italiano](README.it.md) · 🇩🇪 [Deutsch](README.de.md)
 
 # youtube-transcript — servidor MCP para KASAII
 
@@ -12,7 +12,7 @@ Devuelve la **transcripción en el idioma original** de un vídeo de YouTube (co
 - **Puerto libre automático**: reutiliza el de la vez anterior; si está ocupado, prueba 10005, 10006… y escribe la URL real en `mcp.json`.
 - **yt-dlp al día**: se actualiza en cada arranque, en segundo plano (el servidor está listo al instante), con el motor JavaScript `deno` dentro de su entorno virtual.
 - **Respuestas paginadas** de 11.000 caracteres como máximo (el límite del anfitrión es 12.000) y un **enlace para descargar el texto completo**.
-- **Cuatro idiomas** (es, en, fr, it): los mensajes siguen el idioma de KASAII.
+- **Cinco idiomas** (es, en, fr, it, de): los mensajes siguen el idioma de KASAII.
 
 ## Capturas
 
@@ -22,7 +22,7 @@ El servidor no tiene interfaz propia: sus herramientas se usan desde el chat de 
 
 ## Instalación desde la tienda de KASAII
 
-En la tienda de servidores MCP de KASAII, elige **Transcripción de YouTube** y pulsa *Instalar*. KASAII descarga la versión etiquetada (`v1.3.1`) y ejecuta, sin terminal y sin contraseña de administrador:
+En la tienda de servidores MCP de KASAII, elige **YouTube: transcripción y vídeos** y pulsa *Instalar*. KASAII descarga la versión etiquetada (`v1.4.0`) y ejecuta, sin terminal y sin contraseña de administrador:
 
 ```text
 bash install.sh --home <carpeta> --no-service -y                                    (Linux y macOS)
@@ -73,7 +73,7 @@ Python: `winget install Python.Python.3.12` o https://www.python.org (marca «Ad
 | `--uninstall` | Quita el servicio (si existe) y borra la carpeta. Si se ejecuta dentro de la carpeta de un repositorio clonado, solo borra lo generado. |
 | `-y` | Se acepta: el instalador nunca pregunta. |
 
-Variables: `IA_DIR`, `KASAII_LANG` (es, en, fr, it), `KASAII_PYTHON`, `KASAII_TARGET`, `YT_MCP_PORT`, `YT_MCP_HOST`.
+Variables: `IA_DIR`, `KASAII_LANG` (es, en, fr, it, de), `KASAII_PYTHON`, `KASAII_TARGET`, `YT_MCP_PORT`, `YT_MCP_HOST`.
 
 Al actualizar desde versiones anteriores, el instalador **quita los servicios antiguos** (unidad `youtube-mcp`, LaunchAgent, tarea programada), el `venv/` viejo y otros restos. Reinstalar encima conserva `mcp-youtube-transcript.env` y `mcp.json` (`enabled` y claves propias). En Windows hay que parar el servidor antes de reinstalar; la tarea de `--service` abre una ventana de consola (se puede minimizar).
 

@@ -1015,7 +1015,7 @@ def _textos_pagina() -> dict:
 
 def pagina_html(datos: dict) -> str:
     """index.html del vídeo: reproductor, velocidad, banderas de idioma, descripción y
-    comentarios. Lleva los datos y los textos de los cuatro idiomas dentro, así que funciona
+    comentarios. Lleva los datos y los textos de los cinco idiomas dentro, así que funciona
     sin servidor ni peticiones extra; las rutas son relativas a su carpeta."""
     textos = {}
     for lang in S.IDIOMAS:
@@ -1063,7 +1063,8 @@ def _texto_error(e: dict) -> str:
 def _formato_velocidad(bps: float) -> str:
     if not bps or bps < 1:
         return ""
-    return f"{bps / 1048576:.1f} MB/s" if bps >= 1048576 else f"{bps / 1024:.0f} KB/s"
+    texto = f"{bps / 1048576:.1f} MB/s" if bps >= 1048576 else f"{bps / 1024:.0f} KB/s"
+    return texto if S.idioma_actual() == "en" else texto.replace(".", ",")   # coma decimal salvo en inglés
 
 
 def _texto_fase(codigo: str, datos: dict) -> str:

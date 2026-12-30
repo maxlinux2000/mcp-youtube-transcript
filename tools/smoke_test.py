@@ -86,8 +86,8 @@ try:
     if url:
         puerto = int(url.rsplit(":", 1)[1].split("/")[0])
         datos = json.loads(ruta.read_text(encoding="utf-8-sig"))
-        ok("mcp.json con display_name/description en 4 idiomas",
-           all(isinstance(datos.get(k), dict) and set(datos[k]) == {"es", "en", "fr", "it"}
+        ok("mcp.json con display_name/description en 5 idiomas",
+           all(isinstance(datos.get(k), dict) and set(datos[k]) == {"es", "en", "fr", "it", "de"}
                for k in ("display_name", "description")))
         ping = json.loads(urllib.request.build_opener(urllib.request.ProxyHandler({})).open(
             url[:-4] + "/ping", timeout=5).read())

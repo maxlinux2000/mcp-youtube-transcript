@@ -1,0 +1,56 @@
+# Mensajes del instalador / installer messages (de). KEY=text, %s = value
+p_error=Fehler
+p_warn=Warnung
+bad_option=unbekannte Option: %s (siehe --help)
+wrong_os_linux=dieses Installationsprogramm ist für Linux (verwende install.sh, es wählt das richtige).
+wrong_os_mac=dieses Installationsprogramm ist für macOS (verwende install.sh, es wählt das richtige).
+bad_path=unerwarteter Installationspfad: %s
+uninst_keep1=Deinstalliert: Dienst, virtuelle Umgebung und erzeugte Dateien wurden entfernt.
+uninst_keep2=Der Code liegt weiterhin in %s (es ist eine Kopie des Repositorys); lösche ihn von Hand, wenn du ihn nicht willst.
+uninst_all=Deinstalliert: Dienst und Ordner %s wurden entfernt.
+no_python_linux=Python 3.10 oder neuer ist erforderlich (Debian/Ubuntu: sudo apt install python3 python3-venv).
+no_python_mac=Python 3.10 oder neuer ist erforderlich. Installiere es mit 'brew install python' (https://brew.sh) oder von https://www.python.org und starte erneut.
+no_python_win=Python 3.10 oder neuer ist erforderlich. Installiere es von https://www.python.org ("Add python.exe to PATH" ankreuzen) oder mit: winget install Python.Python.3.12
+missing_file=%s nicht gefunden (das Installationsprogramm muss neben den übrigen Dateien liegen).
+old_svc_systemd=Entferne den systemd-Dienst einer früheren Version (%s)
+running_warn=der Server läuft. Beende ihn vor der Neuinstallation (kasaii mcp stop %s); die Änderungen gelten beim nächsten Start.
+win_running=der Server läuft. Beende ihn vor der Neuinstallation (kasaii mcp stop %s) und führe das Programm erneut aus.
+installing_in=Installiere in %s
+venv_bad=Die vorhandene virtuelle Umgebung ist unbrauchbar; ich erstelle sie neu
+venv_create=Erstelle die virtuelle Umgebung (.venv)
+venv_fail_linux=die virtuelle Umgebung konnte nicht erstellt werden. Unter Debian/Ubuntu: sudo apt install python3-venv
+venv_fail=die virtuelle Umgebung konnte nicht erstellt werden.
+deps=Installiere Abhängigkeiten (mcp, yt-dlp, deno)
+pip_fail=die Abhängigkeiten konnten nicht installiert werden (prüfe die Internetverbindung).
+env_created=%s erstellt
+mcp_created=mcp.json erstellt (der Server schreibt es bei jedem Start mit dem tatsächlichen Port neu)
+need_systemd=--service benötigt systemd (systemctl).
+need_scheduler=--service benötigt die Aufgabenplanung (Windows 8 / Server 2012 oder neuer).
+svc_creating_linux=Erstelle den Benutzerdienst %s.service
+svc_creating_mac=Erstelle den LaunchAgent %s
+svc_creating_win=Erstelle die geplante Aufgabe %s (bei der Anmeldung)
+launchctl_fail=launchctl konnte %s nicht laden
+linger_warn='linger' konnte nicht aktiviert werden. Damit der Dienst ohne geöffnete Sitzung startet: sudo loginctl enable-linger %s
+svc_ok=Dienst aktiv unter %s
+svc_timeout_linux=Der Dienst hat nicht innerhalb von 90 s geantwortet. Prüfe: journalctl --user -u %s -e
+svc_timeout_log=Der Dienst hat nicht innerhalb von 90 s geantwortet. Prüfe das Protokoll: %s
+svc_status_linux=Status:     systemctl --user status %s
+svc_logs_linux=Protokoll:  journalctl --user -u %s -f
+svc_status_mac=Status:     launchctl print %s
+svc_log=Protokoll:  %s
+svc_remove=Entfernen:  %s --uninstall
+win_console_note=Hinweis: Die Aufgabe öffnet bei der Anmeldung ein Konsolenfenster (du kannst es minimieren).
+uninst_fail_win=es konnte nicht alles gelöscht werden (%s). Schließe KASAII oder beende den Server und versuche es erneut.
+done_installed=Installiert in %s
+done_open=Öffne KASAII oder klicke auf ▶ unter 🧠 → MCP-Server.
+done_manual=(Von Hand, ohne KASAII: %s — oder installiere mit --service)
+env_c1=# Konfiguration von youtube-transcript: eine Zeile SCHLÜSSEL=Wert pro Einstellung.
+env_c2=# Umgebungsvariablen haben Vorrang vor dieser Datei.
+env_c3=# Adresse, auf der gelauscht wird (nur lokal: der Server hat keine Authentifizierung)
+env_c4=# Erster zu testender Port; ist er belegt, wird der nächste freie verwendet.
+env_c5=# Ohne Angabe wird der Port vom letzten Mal wiederverwendet.
+env_c6=# 0 = yt-dlp beim Start nicht aktualisieren
+env_c7=# Nach N Tagen von selbst beenden (nur als Dienst sinnvoll; 0 = nie)
+env_c8=# Optional: lokales Modell, das lange Videos zusammenfasst (OpenAI-kompatible URL, z. B. die KASAII-Engine)
+env_c9=# Videobibliothek und ihr Panel in KASAII (standardmäßig aktiv; 0 deaktiviert sie; nur für den persönlichen Gebrauch)
+usage=Installiert den MCP-Server youtube-transcript, damit KASAII ihn starten kann.\nEr wird weder gestartet noch wird ein Dienst angelegt.\n\nVerwendung: install.sh [Optionen]\n\n  --home ORDNER   Zielordner (Standard: $IA_DIR/MCP/youtube-transcript)\n  --service       legt zusätzlich einen Benutzerdienst an (systemd, launchd oder geplante Aufgabe),\n                  der ihn am Laufen hält, für die Nutzung ohne KASAII\n  --no-service    wird akzeptiert und tut nichts (das ist das Standardverhalten)\n  --uninstall     entfernt den Dienst und löscht den Ordner\n  -y              wird akzeptiert (das Installationsprogramm fragt nie nach)\n  -h, --help      zeigt diese Hilfe an\n\nVariablen: IA_DIR, KASAII_LANG, KASAII_PYTHON, YT_MCP_PORT, YT_MCP_HOST.

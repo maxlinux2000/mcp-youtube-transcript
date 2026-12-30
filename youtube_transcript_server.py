@@ -29,7 +29,7 @@ Configuración (CLAVE=valor en cualquier *.env de esta carpeta; el entorno manda
                                         para que un gestor de servicios lo relance y se
                                         actualice; solo útil con --service
 
-Idioma (es, en, fr, it): KASAII_LANG al arrancar y, en cada llamada, las cabeceras
+Idioma (es, en, fr, it, de): KASAII_LANG al arrancar y, en cada llamada, las cabeceras
 X-Kasaii-Lang o Accept-Language. Los textos están en i18n/<idioma>.json (el español es
 la clave). Un idioma desconocido se trata como inglés.
 
@@ -101,12 +101,12 @@ def cargar_env(directorio: Path) -> list:
 _ENV_LEIDOS = cargar_env(DIR_SERVIDOR)
 
 
-# ---------- Idioma (es, en, fr, it) ----------
-IDIOMAS = ("es", "en", "fr", "it")
+# ---------- Idioma (es, en, fr, it, de) ----------
+IDIOMAS = ("es", "en", "fr", "it", "de")
 
 
 def idioma_valido(valor, defecto: str = "en") -> str:
-    """'fr-FR' -> 'fr'. Un idioma que no es uno de los cuatro se trata como inglés."""
+    """'fr-FR' -> 'fr'. Un idioma que no es uno de los cinco se trata como inglés."""
     base = (valor or "").strip().lower().replace("_", "-").split("-")[0]
     if not base:
         return defecto
@@ -151,12 +151,12 @@ def t(clave: str, **datos) -> str:
 
 def numero(n: int) -> str:
     """Entero con el separador de miles del idioma (11.408 / 11,408 / 11 408)."""
-    sep = {"es": ".", "it": ".", "fr": "\u202f"}.get(idioma_actual(), ",")
+    sep = {"es": ".", "it": ".", "de": ".", "fr": "\u202f"}.get(idioma_actual(), ",")
     return f"{n:,}".replace(",", sep)
 
 
 def idioma_de_cabeceras(cabeceras) -> str | None:
-    """X-Kasaii-Lang manda; si no, el primer idioma de Accept-Language si es uno de los cuatro."""
+    """X-Kasaii-Lang manda; si no, el primer idioma de Accept-Language si es uno de los cinco."""
     datos = {k.lower(): v for k, v in cabeceras}
     propio = datos.get(b"x-kasaii-lang", b"").decode("latin-1").strip()
     if propio:
@@ -681,7 +681,7 @@ async def get_youtube_transcript(url: str, offset: int = 0, max_chars: int = MAX
 # El servidor parte el texto en trozos, resume cada uno con un modelo local (API compatible
 # con OpenAI, p. ej. el motor llama.cpp de KASAII) y devuelve al chat solo el resumen:
 # el modelo del chat nunca recibe las 16.000 palabras.
-NOMBRES_IDIOMA = {"es": "Spanish", "en": "English", "fr": "French", "it": "Italian"}
+NOMBRES_IDIOMA = {"es": "Spanish", "en": "English", "fr": "French", "it": "Italian", "de": "German"}
 _TRABAJOS: dict = {}           # clave -> dict con el estado del resumen
 _TRABAJOS_LOCK = threading.Lock()
 TRABAJOS_MAX = 8
@@ -1033,7 +1033,7 @@ def _escribir_json(ruta: Path, datos: dict) -> None:
     os.replace(tmp, ruta)
 
 
-NOMBRE_VISIBLE = {"es": "Vídeos", "en": "Videos", "fr": "Vidéos", "it": "Video"}
+NOMBRE_VISIBLE = {"es": "Vídeos", "en": "Videos", "fr": "Vidéos", "it": "Video", "de": "Videos"}
 NOMBRE_VISIBLE_ANTIGUO = {"es": "Transcripción de YouTube", "en": "YouTube Transcript",
                           "fr": "Transcription YouTube", "it": "Trascrizione YouTube"}
 DESCRIPCION = {
@@ -1041,8 +1041,12 @@ DESCRIPCION = {
     "en": "Original transcript of YouTube videos, without timestamps or translations",
     "fr": "Transcription originale des vidéos YouTube, sans horodatage ni traduction",
     "it": "Trascrizione originale dei video di YouTube, senza marcatori temporali né traduzioni",
+    "de": "Originaltranskript von YouTube-Videos, ohne Zeitmarken und ohne Übersetzungen",
 }
-ICONO = "📝"
+# Las tablas de versiones anteriores (sin alemán) se actualizan solas; las que puso el usuario, no.
+NOMBRE_VISIBLE_SIN_DE = {k: v for k, v in NOMBRE_VISIBLE.items() if k != "de"}
+DESCRIPCION_SIN_DE = {k: v for k, v in DESCRIPCION.items() if k != "de"}
+ICONO = "🎬"
 
 
 def sincronizar_mcp_json(url: str, puerto: int) -> None:
@@ -1059,15 +1063,16 @@ def sincronizar_mcp_json(url: str, puerto: int) -> None:
         if not datos:
             datos = {"name": NOMBRE_SERVIDOR}
         datos.setdefault("name", NOMBRE_SERVIDOR)
-        # Textos visibles en los cuatro idiomas. Se respeta lo que el usuario haya puesto
+        # Textos visibles en los cinco idiomas. Se respeta lo que el usuario haya puesto
         # a mano; solo se sustituyen los textos de una versión anterior (un solo idioma).
         for clave, nuevo, antiguos in (
-                ("display_name", NOMBRE_VISIBLE, ("YouTube Transcript", NOMBRE_VISIBLE_ANTIGUO)),
+                ("display_name", NOMBRE_VISIBLE, ("YouTube Transcript", NOMBRE_VISIBLE_ANTIGUO,
+                                                   NOMBRE_VISIBLE_SIN_DE)),
                 ("description", DESCRIPCION, (
                     "Transcripción original de videos de YouTube "
                     "(sin marcas de tiempo ni traducciones)",
                     "Transcripcion original de videos de YouTube "
-                    "(sin marcas de tiempo ni traducciones)"))):
+                    "(sin marcas de tiempo ni traducciones)", DESCRIPCION_SIN_DE))):
             if clave not in datos or datos[clave] in antiguos:
                 datos[clave] = nuevo
         if BIBLIOTECA:      # panel propio, que KASAII muestra dentro de su interfaz

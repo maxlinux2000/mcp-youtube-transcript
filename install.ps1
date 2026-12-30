@@ -7,7 +7,7 @@ Installer for the youtube-transcript MCP server on Windows (usually run through 
 .DESCRIPTION
 Leaves the server ready in  %IA_DIR%\MCP\youtube-transcript  (default %USERPROFILE%\IA\MCP\...)
 for KASAII to start. It does NOT start it and creates NO service by default.
-Messages are in KASAII_LANG (es, en, fr, it; English by default): see i18n\installer.*.txt
+Messages are in KASAII_LANG (es, en, fr, it, de; English by default): see i18n\installer.*.txt
 
   -Target FOLDER   destination folder (what KASAII passes as {target}); also --home FOLDER
   -Service         also create a scheduled task at logon (use without KASAII); also --service
@@ -48,7 +48,7 @@ $Flecha = [string][char]0x2192
 # ---------- Mensajes en el idioma de KASAII (i18n\installer.<idioma>.txt) ----------
 $LangK = 'en'
 if ($env:KASAII_LANG) { $LangK = $env:KASAII_LANG.Split('-')[0].Split('_')[0].ToLower() }
-if (@('es', 'en', 'fr', 'it') -notcontains $LangK) { $LangK = 'en' }
+if (@('es', 'en', 'fr', 'it', 'de') -notcontains $LangK) { $LangK = 'en' }
 
 function T {
     $clave = $args[0]
@@ -305,8 +305,8 @@ if (-not (Test-Path -LiteralPath $RutaJson)) {
     $json = @"
 {
   "name": "youtube-transcript",
-  "display_name": {"es": "Transcripci\u00f3n de YouTube", "en": "YouTube Transcript", "fr": "Transcription YouTube", "it": "Trascrizione YouTube"},
-  "description": {"es": "Transcripci\u00f3n original de videos de YouTube, sin marcas de tiempo ni traducciones", "en": "Original transcript of YouTube videos, without timestamps or translations", "fr": "Transcription originale des vid\u00e9os YouTube, sans horodatage ni traduction", "it": "Trascrizione originale dei video di YouTube, senza marcatori temporali n\u00e9 traduzioni"},
+  "display_name": {"es": "V\u00eddeos", "en": "Videos", "fr": "Vid\u00e9os", "it": "Video", "de": "Videos"},
+  "description": {"es": "Transcripci\u00f3n original de videos de YouTube, sin marcas de tiempo ni traducciones", "en": "Original transcript of YouTube videos, without timestamps or translations", "fr": "Transcription originale des vid\u00e9os YouTube, sans horodatage ni traduction", "it": "Trascrizione originale dei video di YouTube, senza marcatori temporali n\u00e9 traduzioni", "de": "Originaltranskript von YouTube-Videos, ohne Zeitmarken und ohne \u00dcbersetzungen"},
   "icon": "\ud83d\udcdd",
   "url": "http://${HostCfg}:${PortCfg}/mcp",
   "transport": "streamable-http",

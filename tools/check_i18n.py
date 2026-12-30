@@ -3,10 +3,10 @@
 # Copyright (C) 2026 maxlinux2000
 """Comprueba las traducciones (falla si falta o sobra alguna clave).
 
- 1. i18n/en.json, fr.json, it.json: mismas claves, mismos {marcadores}, y las claves son
+ 1. i18n/en.json, fr.json, it.json, de.json: mismas claves, mismos {marcadores}, y las claves son
     exactamente los textos pasados a t("...") en youtube_transcript_server.py y
     youtube_library.py, y los de T("...") / data-t / data-ph de web/*.html.
- 2. i18n/installer.{es,en,fr,it}.txt: mismas claves y mismos %s, y las claves son las que
+ 2. i18n/installer.{es,en,fr,it,de}.txt: mismas claves y mismos %s, y las claves son las que
     usan los instaladores (msg / T).
 Uso: python3 tools/check_i18n.py   (desde la raíz del repositorio o con la ruta como argumento)
 """
@@ -37,7 +37,7 @@ for web in sorted((raiz / "web").glob("*.html")) if (raiz / "web").is_dir() else
     codigo = web.read_text(encoding="utf-8")
     usados |= set(re.findall(r'\bT\(\s*"((?:[^"\\]|\\.)+)"', codigo))
     usados |= set(re.findall(r'\bdata-(?:t|ph)="([^"]+)"', codigo))
-cat = {l: json.loads((raiz / "i18n" / f"{l}.json").read_text(encoding="utf-8")) for l in ("en", "fr", "it")}
+cat = {l: json.loads((raiz / "i18n" / f"{l}.json").read_text(encoding="utf-8")) for l in ("en", "fr", "it", "de")}
 for l, d in cat.items():
     for k in usados - set(d): errores.append(f"{l}.json: falta la clave «{k[:60]}»")
     for k in set(d) - usados: errores.append(f"{l}.json: sobra la clave «{k[:60]}»")
@@ -53,7 +53,7 @@ def leer_txt(l):
         if "=" not in linea: errores.append(f"installer.{l}.txt:{n}: línea sin '='"); continue
         k, v = linea.split("=", 1); d[k] = v
     return d
-txt = {l: leer_txt(l) for l in ("es", "en", "fr", "it")}
+txt = {l: leer_txt(l) for l in ("es", "en", "fr", "it", "de")}
 usados_i = set()
 for f in ("install-linux.sh", "install-macos.sh", "install.ps1"):
     codigo = (raiz / f).read_text(encoding="utf-8-sig")
@@ -70,4 +70,4 @@ for k in claves - usados_i: errores.append(f"«{k}» está en el catálogo y nin
 
 if errores:
     print("FALLO de traducciones:"); [print(" -", e) for e in errores]; sys.exit(1)
-print(f"Traducciones correctas: {len(usados)} textos del servidor x 3 idiomas, {len(claves)} del instalador x 4.")
+print(f"Traducciones correctas: {len(usados)} textos del servidor x 4 idiomas, {len(claves)} del instalador x 5.")
